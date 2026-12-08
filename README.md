@@ -13,7 +13,9 @@ Live NYC bus times at a glance. A sibling to [Now Departing: NYC Subway](https:/
 - `scripts/`: the GTFS index builder (Python standard library only)
 - `worker/`: the live-times Worker (TypeScript)
 - `.github/workflows/`: the weekly index build and Pages deploy, and the Worker's tests and deploy
-- The iPhone app, Watch app and widgets come next
+- `Now Departing Bus.xcodeproj`, `Now Departing Bus/`: the iPhone app (Nearby and the countdown screen so far)
+- `Shared/`: models, the stop index, the live-times client and favorites, kept free of app-only code so widgets and the Watch can use them. `stops.json`, `routes.json` and `version.json` here are a bundled copy of the index for first launch; the app downloads a newer one when `version.json` changes, checking at most once a day
+- The Watch app, widgets and Live Activity come next
 
 ## Running things locally
 ```sh
