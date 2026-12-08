@@ -52,9 +52,10 @@ final class FavoritesModel: ObservableObject {
 struct FavoritesView: View {
     @ObservedObject private var favorites = FavoritesStore.shared
     @StateObject private var model = FavoritesModel()
+    @Binding var path: NavigationPath
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if favorites.favorites.isEmpty {
                     VStack {

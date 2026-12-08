@@ -298,7 +298,8 @@ struct CountdownView: View {
                     routeID: target.routeID,
                     direction: target.direction,
                     stopName: stop?.name ?? target.stopCode,
-                    headsign: headsign
+                    headsign: headsign,
+                    routeType: route?.type
                 ))
             } label: {
                 Label(isFavorite ? "Remove from Favorites" : "Add to Favorites",

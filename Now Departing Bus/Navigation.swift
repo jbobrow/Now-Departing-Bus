@@ -50,7 +50,8 @@ private struct FavoriteMenu: ViewModifier {
                     routeID: routeID,
                     direction: direction,
                     stopName: StopIndex.shared.stop(stopCode)?.name ?? stopCode,
-                    headsign: headsign
+                    headsign: headsign,
+                    routeType: StopIndex.shared.route(routeID)?.type
                 ))
             } label: {
                 if isFavorite {
