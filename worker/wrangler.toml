@@ -5,6 +5,7 @@ name = "now-departing-bus"
 main = "src/index.ts"
 compatibility_date = "2025-11-01"
 workers_dev = true
+preview_urls = false
 
 [vars]
 CACHE_SECONDS = "20"

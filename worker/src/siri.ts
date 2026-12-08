@@ -4,6 +4,8 @@
 //
 // Field reference: https://bustime.mta.info/developers/siri/monitored-vehicle-journey
 
+const MAX_PER_LINE = 4;
+
 export type ProgressState = "normal" | "layover" | "prevTrip" | "noProgress";
 
 export interface Arrival {
@@ -119,9 +121,11 @@ export function trimStopMonitoring(raw: Loose, stop: string): StopResponse {
       headsign: str(j.DestinationName) ?? "",
       expected: str(call.ExpectedArrivalTime) ?? str(call.ExpectedDepartureTime),
       scheduledDeparture: str(j.OriginAimedDepartureTime),
-      stopsAway: num(dist.StopsFromCall),
-      metresAway: num(dist.DistanceFromCall),
-      distanceText: str(dist.PresentableDistance),
+      // SIRI v1 puts distances under Extensions.Distances; v2 also flattens
+      // them onto MonitoredCall. Read whichever is present.
+      stopsAway: num(dist.StopsFromCall) ?? num(call.NumberOfStopsAway),
+      metresAway: num(dist.DistanceFromCall) ?? num(call.DistanceFromStop),
+      distanceText: str(dist.PresentableDistance) ?? str(call.ArrivalProximityText),
       occupancy: occupancy(j.Occupancy ?? capacities.Occupancy),
       progress: progress(str(j.ProgressRate), str(j.ProgressStatus)),
       vehicle: str(j.VehicleRef),
@@ -132,25 +136,60 @@ export function trimStopMonitoring(raw: Loose, stop: string): StopResponse {
     };
   });
 
-  arrivals.sort((a, b) => sortKey(a) - sortKey(b));
+  const generatedAt = str(sm.ResponseTimestamp) ?? str(delivery.ResponseTimestamp);
+  const now = generatedAt ? Date.parse(generatedAt) : Date.now();
+
+  // A bus with no prediction whose scheduled departure has already passed is
+  // still finishing an earlier trip and has nothing useful to show yet.
+  const useful = arrivals.filter((a) => {
+    if (a.expected) return true;
+    const t = a.scheduledDeparture ? Date.parse(a.scheduledDeparture) : NaN;
+    return Number.isFinite(t) && t >= now - 60_000;
+  });
+  useful.sort((a, b) => sortKey(a) - sortKey(b));
+
+  // The app shows at most a handful of times per route and direction.
+  const perLine = new Map<string, number>();
+  const kept = useful.filter((a) => {
+    const k = `${a.route}|${a.direction}`;
+    const n = (perLine.get(k) ?? 0) + 1;
+    perLine.set(k, n);
+    return n <= MAX_PER_LINE;
+  });
 
   const alerts: Alert[] = list(obj(obj(delivery.SituationExchangeDelivery).Situations).PtSituationElement).map(
     (el) => {
       const e = obj(el);
       return {
         id: str(e.SituationNumber) ?? "",
-        summary: str(e.Summary) ?? "",
-        description: str(e.Description) ?? "",
+        summary: plain(str(e.Summary) ?? ""),
+        description: plain(str(e.Description) ?? ""),
       };
     },
   );
 
   return {
     stop: stopCode(str(sm.MonitoringRef)) || stop,
-    generatedAt: str(sm.ResponseTimestamp) ?? str(delivery.ResponseTimestamp),
-    arrivals,
+    generatedAt,
+    arrivals: kept,
     alerts,
   };
+}
+
+/** Alert text arrives as HTML; the app shows plain text. */
+function plain(html: string): string {
+  return html
+    .replace(/<\/(p|div|li)>|<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
 }
 
 function sortKey(a: Arrival): number {
