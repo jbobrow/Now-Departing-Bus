@@ -97,6 +97,11 @@ struct RouteDirection: Codable, Hashable {
     let headsign: String
     /// Stop codes in the order the bus serves them
     let stops: [String]
+
+    /// The destination, tidied and spelled out: "Washington Heights Cloisters"
+    var displayHeadsign: String {
+        HeadsignFormatter.format(headsign)
+    }
 }
 
 struct BusRoute: Codable, Identifiable, Hashable {
@@ -132,5 +137,51 @@ struct BusRoute: Codable, Identifiable, Hashable {
             return match
         }
         return serving.first ?? directions.first { $0.id == directionID }
+    }
+
+    // MARK: - Service hours
+
+    /// Whether a trip runs between now and `window` from now, by the first
+    /// and last trips in routes.json. Late trips past midnight count on the
+    /// day they started. Holidays aren't known, so they follow the weekday.
+    func runs(within window: TimeInterval = 3600, at date: Date = Date()) -> Bool {
+        guard let hours, !hours.isEmpty else { return true }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        let startOfDay = calendar.startOfDay(for: date)
+        let now = date.timeIntervalSince(startOfDay) / 60
+        let end = now + window / 60
+
+        func span(for day: Date) -> (Double, Double)? {
+            let key: String
+            switch calendar.component(.weekday, from: day) {
+            case 1: key = "sunday"
+            case 7: key = "saturday"
+            default: key = "weekday"
+            }
+            guard let pair = hours[key], pair.count == 2,
+                  let first = Self.minutes(pair[0]), let last = Self.minutes(pair[1]) else { return nil }
+            return (first, last)
+        }
+
+        // Today's service, and yesterday's trips that run past midnight
+        if let (first, last) = span(for: date), first <= end, last >= now { return true }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: date),
+           let (first, last) = span(for: yesterday), last - 1440 >= now, first - 1440 <= end {
+            return true
+        }
+        return false
+    }
+
+    /// "25:15" to minutes after midnight
+    static func minutes(_ hhmm: String) -> Double? {
+        let parts = hhmm.split(separator: ":")
+        guard parts.count == 2, let h = Double(parts[0]), let m = Double(parts[1]) else { return nil }
+        return h * 60 + m
+    }
+
+    /// Sorts "M2" before "M10", and "BxM1" after "Bx40"
+    static func naturalOrder(_ a: BusRoute, _ b: BusRoute) -> Bool {
+        a.id.localizedStandardCompare(b.id) == .orderedAscending
     }
 }
