@@ -61,6 +61,7 @@ struct RouteStrip: View {
                     ForEach(markers) { marker in
                         RouteBadgeMini(routeID: route.id, style: style)
                             .position(x: lineX, y: rowHeight * (marker.position + 0.5))
+                            .transition(.opacity)
                     }
                 }
                 .frame(height: rowHeight * CGFloat(codes.count))
@@ -86,6 +87,7 @@ struct RouteStrip: View {
                 .font(.subheadline.weight(isHere ? .bold : .regular))
                 .foregroundStyle(isHere ? Color.white : Color(white: isPast ? 0.38 : 0.62))
                 .lineLimit(1)
+                .contentTransition(.opacity)
         }
         .frame(height: rowHeight)
     }
@@ -98,14 +100,17 @@ struct RouteStrip: View {
     }
 
     private func markers(hereRow: Int) -> [Marker] {
-        arrivals.compactMap { arrival -> Marker? in
+        // Keyed by order, not by bus, so the first marker slides to where the
+        // next first bus is (crossing the street, or a bus leaving)
+        let positions = arrivals.compactMap { arrival -> CGFloat? in
             guard arrival.expected != nil, let away = arrival.stopsAway, away <= hereRow else { return nil }
             if away == 0 || arrival.isApproachingOrAtStop && away <= 1 {
-                return Marker(id: arrival.id, position: CGFloat(hereRow) - (away == 0 ? 0 : 0.5))
+                return CGFloat(hereRow) - (away == 0 ? 0 : 0.5)
             }
             // Past the stop `away` before yours, heading to the next
-            return Marker(id: arrival.id, position: CGFloat(hereRow - away) + 0.5)
+            return CGFloat(hereRow - away) + 0.5
         }
+        return positions.enumerated().map { Marker(id: "\($0.offset)", position: $0.element) }
     }
 
     private func beyondText(_ arrival: Arrival) -> String {
