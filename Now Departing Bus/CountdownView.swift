@@ -487,3 +487,17 @@ struct CardButtonStyle: ButtonStyle {
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
+
+/// The main call to action: larger, filled with the accent blue
+struct ProminentButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(.white)
+            .padding(.vertical, 18)
+            .background(Color.accentColor.opacity(configuration.isPressed ? 0.75 : 1),
+                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}

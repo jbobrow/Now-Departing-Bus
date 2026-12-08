@@ -75,9 +75,9 @@ struct DestinationPicker: View {
                         .lineLimit(1)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(CardButtonStyle())
+                .buttonStyle(ProminentButtonStyle())
                 .disabled(selection == nil)
-                .opacity(selection == nil ? 0.5 : 1)
+                .opacity(selection == nil ? 0.4 : 1)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
             }
