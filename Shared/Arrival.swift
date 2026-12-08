@@ -188,11 +188,11 @@ enum ArrivalDisplay: Equatable {
 // MARK: - Headsigns
 
 enum HeadsignFormatter {
-    /// Bus Time's destinations are upper case with service prefixes and a
-    /// "via" tail. Keep the place, in title case.
+    /// Bus Time's destinations are upper case with service prefixes, a "via"
+    /// tail and squeezed abbreviations. Keep the place, in title case, spelled out.
     static func format(_ raw: String) -> String {
         var s = raw.trimmingCharacters(in: .whitespaces)
-        for prefix in ["SELECT BUS SERVICE ", "SELECT BUS ", "LIMITED ", "LTD ", "EXPRESS "] {
+        for prefix in ["SELECT BUS SERVICE ", "SELECT BUS ", "+SELECT ", "LIMITED ", "LTD ", "EXPRESS "] {
             if s.uppercased().hasPrefix(prefix) {
                 s = String(s.dropFirst(prefix.count))
                 break
@@ -203,10 +203,10 @@ enum HeadsignFormatter {
         }
         s = s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
-        return titleCase(s)
+        return HeadsignAbbreviations.expand(titleCase(s))
     }
 
-    private static let keepUpper: Set<String> = ["LIRR", "JFK", "CUNY", "SUNY", "LGA", "FDR", "LIU", "VA", "NYU", "PATH", "LES", "UES", "UWS", "BMCC"]
+    private static let keepUpper: Set<String> = ["LIRR", "JFK", "CUNY", "SUNY", "LGA", "FDR", "LIU", "VA", "NYU", "PATH", "LES", "UES", "UWS", "BMCC", "LIJ", "SBS"]
 
     static func titleCase(_ s: String) -> String {
         s.split(separator: " ").map { word -> String in
@@ -215,7 +215,11 @@ enum HeadsignFormatter {
             // Ordinals and numbers stay as they are: "125", "3rd"
             if w.first?.isNumber == true { return w.lowercased() }
             return w.split(separator: "-", omittingEmptySubsequences: false)
-                .map { $0.prefix(1).uppercased() + $0.dropFirst().lowercased() }
+                .map { part in
+                    keepUpper.contains(part.uppercased())
+                        ? part.uppercased()
+                        : part.prefix(1).uppercased() + part.dropFirst().lowercased()
+                }
                 .joined(separator: "-")
         }
         .joined(separator: " ")
