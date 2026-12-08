@@ -6,19 +6,91 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		B05000000000000000010001 /* NowDepartingBusWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B05000000000000000010002 /* NowDepartingBusWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B05000000000000000010003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B05000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B05000000000000000010010;
+			remoteInfo = NowDepartingBusWidgetExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B05000000000000000010004 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B05000000000000000010001 /* NowDepartingBusWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		B0500000000000000000A001 /* Now Departing Bus.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Now Departing Bus.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B05000000000000000010002 /* NowDepartingBusWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NowDepartingBusWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B05000000000000000010005 /* NowDepartingBusWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NowDepartingBusWidgetExtension.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		B05000000000000000010006 /* Exceptions for "NowDepartingBusWidget" folder in "NowDepartingBusWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B05000000000000000010010 /* NowDepartingBusWidgetExtension */;
+		};
+		B05000000000000000010007 /* Exceptions for "Shared" folder in "NowDepartingBusWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				LocationManager.swift,
+				routes.json,
+				StopIndex.swift,
+				stops.json,
+				version.json,
+			);
+			target = B05000000000000000010010 /* NowDepartingBusWidgetExtension */;
+		};
+		B05000000000000000010030 /* Exceptions for "Now Departing Bus" folder in "Now Departing Bus" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B0500000000000000000E001 /* Now Departing Bus */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B0500000000000000000B001 /* Now Departing Bus */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B05000000000000000010030 /* Exceptions for "Now Departing Bus" folder in "Now Departing Bus" target */,
+			);
 			path = "Now Departing Bus";
 			sourceTree = "<group>";
 		};
 		B0500000000000000000B002 /* Shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B05000000000000000010007 /* Exceptions for "Shared" folder in "NowDepartingBusWidgetExtension" target */,
+			);
 			path = Shared;
+			sourceTree = "<group>";
+		};
+		B05000000000000000010008 /* NowDepartingBusWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B05000000000000000010006 /* Exceptions for "NowDepartingBusWidget" folder in "NowDepartingBusWidgetExtension" target */,
+			);
+			path = NowDepartingBusWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -31,13 +103,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B05000000000000000010012 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		B0500000000000000000D001 = {
 			isa = PBXGroup;
 			children = (
+				B05000000000000000010005 /* NowDepartingBusWidgetExtension.entitlements */,
 				B0500000000000000000B001 /* Now Departing Bus */,
+				B05000000000000000010008 /* NowDepartingBusWidget */,
 				B0500000000000000000B002 /* Shared */,
 				B0500000000000000000D002 /* Products */,
 			);
@@ -47,6 +128,7 @@
 			isa = PBXGroup;
 			children = (
 				B0500000000000000000A001 /* Now Departing Bus.app */,
+				B05000000000000000010002 /* NowDepartingBusWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -61,10 +143,12 @@
 				B0500000000000000000C001 /* Sources */,
 				B0500000000000000000C002 /* Frameworks */,
 				B0500000000000000000C003 /* Resources */,
+				B05000000000000000010004 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B05000000000000000010009 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				B0500000000000000000B001 /* Now Departing Bus */,
@@ -77,6 +161,29 @@
 			productReference = B0500000000000000000A001 /* Now Departing Bus.app */;
 			productType = "com.apple.product-type.application";
 		};
+		B05000000000000000010010 /* NowDepartingBusWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B05000000000000000010020 /* Build configuration list for PBXNativeTarget "NowDepartingBusWidgetExtension" */;
+			buildPhases = (
+				B05000000000000000010011 /* Sources */,
+				B05000000000000000010012 /* Frameworks */,
+				B05000000000000000010013 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B0500000000000000000B002 /* Shared */,
+				B05000000000000000010008 /* NowDepartingBusWidget */,
+			);
+			name = NowDepartingBusWidgetExtension;
+			packageProductDependencies = (
+			);
+			productName = NowDepartingBusWidgetExtension;
+			productReference = B05000000000000000010002 /* NowDepartingBusWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -88,6 +195,9 @@
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
 					B0500000000000000000E001 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					B05000000000000000010010 = {
 						CreatedOnToolsVersion = 27.2;
 					};
 				};
@@ -107,12 +217,20 @@
 			projectRoot = "";
 			targets = (
 				B0500000000000000000E001 /* Now Departing Bus */,
+				B05000000000000000010010 /* NowDepartingBusWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		B0500000000000000000C003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B05000000000000000010013 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -129,7 +247,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B05000000000000000010011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B05000000000000000010009 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B05000000000000000010010 /* NowDepartingBusWidgetExtension */;
+			targetProxy = B05000000000000000010003 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		B0500000000000000000F011 /* Debug */ = {
@@ -260,6 +393,8 @@
 				DEVELOPMENT_TEAM = 63KWA2RPU8;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Now Departing Bus/Info.plist";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Now Departing uses your location to show the bus stops near you and how long it takes to walk to them.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -294,6 +429,8 @@
 				DEVELOPMENT_TEAM = 63KWA2RPU8;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Now Departing Bus/Info.plist";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Now Departing uses your location to show the bus stops near you and how long it takes to walk to them.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -317,6 +454,64 @@
 			};
 			name = Release;
 		};
+		B05000000000000000010021 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = NowDepartingBusWidgetExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 63KWA2RPU8;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = NowDepartingBusWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Now Departing Bus";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.jonbobrow.Now-Departing-Bus.NowDepartingBusWidget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B05000000000000000010022 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = NowDepartingBusWidgetExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 63KWA2RPU8;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = NowDepartingBusWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Now Departing Bus";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.jonbobrow.Now-Departing-Bus.NowDepartingBusWidget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -334,6 +529,15 @@
 			buildConfigurations = (
 				B0500000000000000000F021 /* Debug */,
 				B0500000000000000000F022 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B05000000000000000010020 /* Build configuration list for PBXNativeTarget "NowDepartingBusWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B05000000000000000010021 /* Debug */,
+				B05000000000000000010022 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
