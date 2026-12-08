@@ -1,0 +1,67 @@
+{
+  "Siri": {
+    "ServiceDelivery": {
+      "ResponseTimestamp": "2026-12-08T14:41:05.123-05:00",
+      "StopMonitoringDelivery": [{
+        "MonitoredStopVisit": [
+          {
+            "RecordedAtTime": "2026-12-08T14:40:58.000-05:00",
+            "MonitoredVehicleJourney": {
+              "LineRef": "MTA NYCT_M15",
+              "DirectionRef": "0",
+              "PublishedLineName": ["M15"],
+              "DestinationName": ["EAST HARLEM 125 ST via 1 AV"],
+              "ProgressRate": "normalProgress",
+              "VehicleRef": "MTA NYCT_6432",
+              "MonitoredCall": {
+                "ExpectedArrivalTime": "2026-12-08T14:50:12.000-05:00",
+                "Extensions": { "Distances": { "PresentableDistance": "1.1 miles away", "DistanceFromCall": 1771.2, "StopsFromCall": 7 } }
+              }
+            }
+          },
+          {
+            "RecordedAtTime": "2026-12-08T14:40:51.000-05:00",
+            "MonitoredVehicleJourney": {
+              "LineRef": "MTA NYCT_M15+",
+              "DirectionRef": "0",
+              "PublishedLineName": ["M15-SBS"],
+              "DestinationName": ["SELECT BUS SERVICE 125 ST VIA 1 AV"],
+              "ProgressRate": "normalProgress",
+              "Occupancy": "seatsAvailable",
+              "VehicleRef": "MTA NYCT_5961",
+              "SituationRef": [{ "SituationSimpleRef": "MTA NYCT_lmm:planned_work:101" }],
+              "MonitoredCall": {
+                "ExpectedArrivalTime": "2026-12-08T14:45:02.000-05:00",
+                "Extensions": { "Distances": { "PresentableDistance": "3 stops away", "DistanceFromCall": 812.4, "StopsFromCall": 3 } }
+              }
+            }
+          },
+          {
+            "RecordedAtTime": "2026-12-08T14:40:30.000-05:00",
+            "MonitoredVehicleJourney": {
+              "LineRef": "MTA NYCT_M15+",
+              "DirectionRef": "0",
+              "PublishedLineName": ["M15-SBS"],
+              "DestinationName": ["SELECT BUS SERVICE 125 ST VIA 1 AV"],
+              "OriginAimedDepartureTime": "2026-12-08T14:58:00.000-05:00",
+              "ProgressRate": "noProgress",
+              "ProgressStatus": ["layover"],
+              "VehicleRef": "MTA NYCT_5970",
+              "MonitoredCall": {
+                "Extensions": { "Distances": { "PresentableDistance": "4.2 miles away", "DistanceFromCall": 6759, "StopsFromCall": 18 } }
+              }
+            }
+          }
+        ],
+        "ResponseTimestamp": "2026-12-08T14:41:05.123-05:00"
+      }],
+      "SituationExchangeDelivery": [{
+        "Situations": { "PtSituationElement": [{
+          "SituationNumber": "MTA NYCT_lmm:planned_work:101",
+          "Summary": "Northbound stop on 1 Av at E 23 St is closed",
+          "Description": "Use the stop at E 24 St instead."
+        }] }
+      }]
+    }
+  }
+}

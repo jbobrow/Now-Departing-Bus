@@ -1,0 +1,65 @@
+name: Build stop and route index
+
+# Weekly, rebuilds data/stops.json and data/routes.json from the MTA's bus GTFS
+# and publishes data/ to GitHub Pages, where installed apps fetch it. Same shape
+# as the subway app's refresh-schedule.yml. Run it by hand after a network change.
+#
+# One-time setup: Settings > Pages > Source: GitHub Actions.
+
+on:
+  schedule:
+    - cron: "41 11 * * 1"  # Mondays, 6:41am in New York in winter, 7:41am in summer
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/build_index.py", ".github/workflows/build-index.yml"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download the MTA bus schedules
+        run: |
+          mkdir -p scripts/gtfs
+          for f in gtfs_bx gtfs_b gtfs_m gtfs_q gtfs_si gtfs_busco; do
+            curl -fsSL --retry 3 -o "scripts/gtfs/$f.zip" "https://rrgtfsfeeds.s3.amazonaws.com/$f.zip"
+          done
+
+      - name: Build the index
+        run: python3 scripts/build_index.py --gtfs-dir scripts/gtfs --out site/v1
+
+      - name: Add an index page
+        run: |
+          cat > site/index.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><title>Now Departing: NYC Bus data</title>
+          <p>Static stop and route index for Now Departing: NYC Bus. See <a href="v1/version.json">v1/version.json</a>.</p>
+          HTML
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
