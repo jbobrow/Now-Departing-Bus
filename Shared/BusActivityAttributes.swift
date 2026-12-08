@@ -41,6 +41,8 @@ struct BusActivityAttributes: ActivityAttributes {
         /// Riding: the next stop the bus reaches
         var nextStop: String?
         var updated: Date
+        /// When following or riding began, so a relaunched app knows how long it has run
+        var started: Date?
 
         /// How far along the bar is, 0 to 1
         var progress: Double {

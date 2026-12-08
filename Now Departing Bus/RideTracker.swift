@@ -10,6 +10,11 @@
 //  session, so only When In Use permission is needed, and iOS shows the blue
 //  location indicator while it runs.
 //
+//  Location must never outlive the ride. The ride ends, and location with it,
+//  when you tap End (in the app or on the Live Activity), swipe the activity
+//  away, wander off the route for a few minutes, go 12 minutes without
+//  reaching a stop, or after 90 minutes. A relaunch clears any leftovers.
+//
 
 import ActivityKit
 import CoreLocation
@@ -50,10 +55,17 @@ final class RideTracker: NSObject, ObservableObject {
     private var session: CLBackgroundActivitySession?
     private var activity: Activity<BusActivityAttributes>?
     private var timeout: Task<Void, Never>?
+    private var watcher: Task<Void, Never>?
+    /// Last time a stop was reached, and since when good fixes have been off the route
+    private var progressAt = Date()
+    private var offRouteSince: Date?
     /// Distance along the route to each stop, in metres
     private var along: [Double] = []
 
-    static let maxDuration: TimeInterval = 2 * 60 * 60
+    static let maxDuration: TimeInterval = 90 * 60
+    /// No new stop for this long, or off the route for this long, and the ride ends
+    static let noProgress: TimeInterval = 12 * 60
+    static let offRouteFor: TimeInterval = 3 * 60
     /// How close counts as at a stop, and how far a fix may sit off the route
     static let atStop: CLLocationDistance = 60
     static let offRoute: CLLocationDistance = 150
@@ -64,7 +76,10 @@ final class RideTracker: NSObject, ObservableObject {
         manager.activityType = .otherNavigation
         manager.pausesLocationUpdatesAutomatically = false
         UNUserNotificationCenter.current().delegate = self
-        // A ride can't carry on after the app was quit: clear its activity
+        // A ride can't carry on after the app was quit: make sure location is off and clear
+        // its activity. This runs on every launch, including one iOS makes in the background.
+        manager.stopUpdatingLocation()
+        manager.allowsBackgroundLocationUpdates = false
         let orphans = Activity<BusActivityAttributes>.activities.filter { $0.attributes.isRide }
         Task { for activity in orphans { await activity.end(nil, dismissalPolicy: .immediate) } }
     }
@@ -107,6 +122,8 @@ final class RideTracker: NSObject, ObservableObject {
         let ride = Ride(routeID: route.id, routeType: route.type, direction: direction.id,
                         headsign: direction.displayHeadsign, stops: stops)
         self.ride = ride
+        progressAt = Date()
+        offRouteSince = nil
 
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
 
@@ -132,12 +149,36 @@ final class RideTracker: NSObject, ObservableObject {
             content: ActivityContent(state: state(for: ride), staleDate: nil),
             pushType: nil
         )
+        if let activity { watch(activity) }
 
+        // Check once a minute that the ride is still going somewhere
         timeout?.cancel()
         timeout = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(Self.maxDuration * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            self?.end()
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60 * 1_000_000_000)
+                guard !Task.isCancelled, let self, let ride = self.ride else { return }
+                let now = Date()
+                if now.timeIntervalSince(ride.startedAt) > Self.maxDuration
+                    || now.timeIntervalSince(self.progressAt) > Self.noProgress
+                    || self.offRouteSince.map({ now.timeIntervalSince($0) > Self.offRouteFor }) == true {
+                    self.end()
+                    return
+                }
+            }
+        }
+    }
+
+    /// Ending the activity from outside the app (End, or a swipe) ends the ride
+    private func watch(_ activity: Activity<BusActivityAttributes>) {
+        watcher?.cancel()
+        watcher = Task { [weak self] in
+            for await state in activity.activityStateUpdates {
+                guard state == .ended || state == .dismissed else { continue }
+                guard let self, self.activity?.id == activity.id else { return }
+                self.activity = nil
+                self.end()
+                return
+            }
         }
     }
 
@@ -145,6 +186,8 @@ final class RideTracker: NSObject, ObservableObject {
     func end(finalState: State? = nil) {
         timeout?.cancel()
         timeout = nil
+        watcher?.cancel()
+        watcher = nil
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         session?.invalidate()
@@ -156,7 +199,7 @@ final class RideTracker: NSObject, ObservableObject {
             for activity in ending {
                 if let finalState {
                     await activity.end(ActivityContent(state: finalState, staleDate: nil),
-                                       dismissalPolicy: .after(Date().addingTimeInterval(120)))
+                                       dismissalPolicy: .after(Date().addingTimeInterval(30)))
                 } else {
                     await activity.end(nil, dismissalPolicy: .immediate)
                 }
@@ -210,7 +253,11 @@ final class RideTracker: NSObject, ObservableObject {
 
     fileprivate func process(_ location: CLLocation) {
         guard var ride, location.horizontalAccuracy >= 0, location.horizontalAccuracy < 100 else { return }
-        guard let position = distanceAlong(location, from: ride.reached, stops: ride.stops) else { return }
+        guard let position = distanceAlong(location, from: ride.reached, stops: ride.stops) else {
+            if offRouteSince == nil { offRouteSince = Date() }
+            return
+        }
+        offRouteSince = nil
 
         // The furthest stop within reach of where you are, never going back
         var reached = ride.reached
@@ -219,6 +266,7 @@ final class RideTracker: NSObject, ObservableObject {
         }
         guard reached != ride.reached else { return }
         ride.reached = reached
+        progressAt = Date()
 
         if ride.stopsLeft == 0 {
             let last = state(for: ride, phase: .arrived)
@@ -243,7 +291,8 @@ final class RideTracker: NSObject, ObservableObject {
             stopsLeft: ride.stopsLeft,
             stopsTotal: ride.stops.count - 1,
             nextStop: ride.nextStop?.name,
-            updated: Date()
+            updated: Date(),
+            started: ride.startedAt
         )
     }
 

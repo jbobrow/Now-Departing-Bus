@@ -6,7 +6,8 @@
 //  Updates are local (no push): the app refetches every 20 seconds while it
 //  runs, which includes the background while a ride keeps location on. In
 //  between, the minutes count down on their own and turn dim once stale.
-//  The activity ends once the bus has left the stop, or after 30 minutes.
+//  The activity ends once the bus reaches the stop, after 20 minutes, or
+//  when you end it (the End button, or swiping it away on the Lock Screen).
 //
 
 import ActivityKit
@@ -23,13 +24,15 @@ final class BusActivityManager: ObservableObject {
 
     private var activity: Activity<BusActivityAttributes>?
     private var loop: Task<Void, Never>?
+    /// Watches the activity, so ending it from outside the app stops following
+    private var watcher: Task<Void, Never>?
     private var startedAt = Date()
     /// The bus being followed, once known, so its leaving the stop ends the activity
     private var vehicle: String?
     private var stopsAwayStart: Int?
 
     static let refreshInterval: TimeInterval = 20
-    static let maxDuration: TimeInterval = 30 * 60
+    static let maxDuration: TimeInterval = 20 * 60
     /// With no fresh times for this long the activity dims its minutes
     static let staleAfter: TimeInterval = 3 * 60
 
@@ -42,8 +45,34 @@ final class BusActivityManager: ObservableObject {
             let a = running.attributes
             followed = CountdownTarget(stopCode: a.stopCode, routeID: a.routeID, direction: a.direction)
             stopsAwayStart = running.content.state.stopsAwayStart
-            startedAt = running.content.state.updated
-            startLoop()
+            startedAt = running.content.state.started ?? running.content.state.updated
+            watch(running)
+            if !endIfExpired() { startLoop() }
+        }
+    }
+
+    /// End a follow that has run too long; the app calls this whenever it comes forward,
+    /// since nothing can run while it sits in the background
+    @discardableResult
+    func endIfExpired() -> Bool {
+        guard activity != nil, Date().timeIntervalSince(startedAt) > Self.maxDuration else { return false }
+        stop()
+        return true
+    }
+
+    private func watch(_ activity: Activity<BusActivityAttributes>) {
+        watcher?.cancel()
+        watcher = Task { [weak self] in
+            for await state in activity.activityStateUpdates {
+                guard state == .ended || state == .dismissed else { continue }
+                guard let self, self.activity?.id == activity.id else { return }
+                self.loop?.cancel()
+                self.loop = nil
+                self.followed = nil
+                self.vehicle = nil
+                self.activity = nil
+                return
+            }
         }
     }
 
@@ -78,6 +107,7 @@ final class BusActivityManager: ObservableObject {
                 pushType: nil
             )
             followed = target
+            if let activity { watch(activity) }
             startLoop()
         } catch {
             print("Live Activity didn't start: \(error.localizedDescription)")
@@ -88,6 +118,8 @@ final class BusActivityManager: ObservableObject {
     func stop() {
         loop?.cancel()
         loop = nil
+        watcher?.cancel()
+        watcher = nil
         followed = nil
         vehicle = nil
         let ending = Activity<BusActivityAttributes>.activities.filter { !$0.attributes.isRide }
@@ -124,13 +156,17 @@ final class BusActivityManager: ObservableObject {
     func update(_ arrivals: [Arrival]) {
         guard let activity else { return }
         if Date().timeIntervalSince(startedAt) > Self.maxDuration {
-            finish(.waiting)
+            stop()
             return
         }
-        // The followed bus no longer listed: it has left the stop
-        if let vehicle, !arrivals.contains(where: { $0.vehicle == vehicle }) {
-            finish(.departed)
-            return
+        // The followed bus no longer listed, at the stop, or due a minute ago: it's here
+        if let vehicle {
+            let mine = arrivals.first(where: { $0.vehicle == vehicle })
+            let due = mine?.time.map { $0 < Date().addingTimeInterval(-60) } ?? false
+            if mine == nil || mine?.stopsAway == 0 || due {
+                finish(.departed)
+                return
+            }
         }
         if vehicle == nil { vehicle = arrivals.first(where: { $0.expected != nil })?.vehicle }
         let state = waitingState(arrivals)
@@ -149,7 +185,8 @@ final class BusActivityManager: ObservableObject {
             stopsAway: away,
             stopsAwayStart: stopsAwayStart,
             occupancy: first?.occupancy?.rawValue,
-            updated: Date()
+            updated: Date(),
+            started: startedAt
         )
     }
 
@@ -157,6 +194,8 @@ final class BusActivityManager: ObservableObject {
     private func finish(_ phase: State.Phase) {
         loop?.cancel()
         loop = nil
+        watcher?.cancel()
+        watcher = nil
         followed = nil
         vehicle = nil
         guard let activity else { return }
@@ -166,7 +205,7 @@ final class BusActivityManager: ObservableObject {
         last.updated = Date()
         Task {
             await activity.end(ActivityContent(state: last, staleDate: nil),
-                               dismissalPolicy: .after(Date().addingTimeInterval(60)))
+                               dismissalPolicy: .after(Date().addingTimeInterval(20)))
         }
     }
 }

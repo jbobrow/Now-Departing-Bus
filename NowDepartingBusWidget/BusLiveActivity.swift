@@ -110,6 +110,22 @@ private struct Headline: View {
     }
 }
 
+/// Ends the activity (and a ride's location) without opening the app
+private struct EndButton: View {
+    var body: some View {
+        Button(intent: EndBusActivityIntent()) {
+            Text("End")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.white.opacity(0.18), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("End")
+    }
+}
+
 // MARK: - Lock Screen
 
 private struct LockScreenView: View {
@@ -141,6 +157,7 @@ private struct LockScreenView: View {
                     }
                 }
                 Spacer(minLength: 0)
+                if state.phase != .departed && state.phase != .arrived { EndButton() }
             }
             HStack(alignment: .lastTextBaseline, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -219,6 +236,7 @@ struct BusLiveActivity: Widget {
                                 Spacer(minLength: 0)
                                 if let later = state.laterText, state.phase == .waiting { Text(later).monospacedDigit() }
                             }
+                            if state.phase != .departed && state.phase != .arrived { EndButton() }
                         }
                         .font(.system(size: 13))
                         .foregroundStyle(.white.opacity(0.65))

@@ -143,3 +143,50 @@ struct ProgressBar: View {
         .frame(height: 6)
     }
 }
+
+/// A slim bar above every tab while a ride or a followed bus is on the Lock Screen,
+/// so there is always one obvious way to end it
+struct LiveBanner: View {
+    @ObservedObject private var rides = RideTracker.shared
+    @ObservedObject private var following = BusActivityManager.shared
+    @ObservedObject private var index = StopIndex.shared
+
+    var body: some View {
+        Group {
+            if let ride = rides.ride {
+                bar(routeID: ride.routeID,
+                    text: ride.stopsLeft <= 1 ? "Get off next stop" : "Riding to \(ride.destination.name)",
+                    action: "End ride") { rides.end() }
+            } else if let followed = following.followed {
+                bar(routeID: followed.routeID,
+                    text: "Following to \(index.stop(followed.stopCode)?.name ?? "your stop")",
+                    action: "Stop") { following.stop() }
+            }
+        }
+        .animation(.snappy, value: rides.ride?.routeID)
+        .animation(.snappy, value: following.followed?.routeID)
+    }
+
+    private func bar(routeID: String, text: String, action: String, perform: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            RouteBadgeMini(routeID: routeID, style: index.style(for: routeID))
+            Text(text)
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Button(action: perform) {
+                Text(action)
+                    .font(.footnote.weight(.bold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .foregroundStyle(.white)
+                    .background(Color.accentColor, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color(white: 0.11))
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+}

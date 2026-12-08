@@ -10,19 +10,24 @@ struct NowDepartingBusApp: App {
     @StateObject private var locationManager = LocationManager()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // Set up on every launch, including one iOS makes in the background: picks up a
+        // followed bus from before, turns off location a quit ride left behind, and shows ride alerts
+        _ = BusActivityManager.shared
+        _ = RideTracker.shared
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(locationManager)
                 .preferredColorScheme(.dark)
-                .task {
-                    // Set up early: picks up a followed bus from before, and shows ride alerts
-                    _ = BusActivityManager.shared
-                    _ = RideTracker.shared
-                }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { StopIndex.shared.refreshIfNeeded() }
+            if phase == .active {
+                StopIndex.shared.refreshIfNeeded()
+                BusActivityManager.shared.endIfExpired()
+            }
         }
     }
 }
@@ -45,6 +50,7 @@ struct ContentView: View {
                 .tabItem { Label("Favorites", systemImage: "heart.fill") }
                 .tag(2)
         }
+        .safeAreaInset(edge: .top, spacing: 0) { LiveBanner() }
         .onOpenURL { url in
             guard let link = FavoriteBus.link(from: url) else { return }
             favoritesPath = NavigationPath([CountdownTarget(stopCode: link.stopCode, routeID: link.routeID,
