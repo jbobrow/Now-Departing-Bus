@@ -100,6 +100,9 @@ struct CountdownView: View {
     @ObservedObject private var index = StopIndex.shared
     @ObservedObject private var favorites = FavoritesStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var following = BusActivityManager.shared
+    @ObservedObject private var rides = RideTracker.shared
+    @State private var choosingDestination = false
 
     init(target: CountdownTarget) {
         _model = StateObject(wrappedValue: CountdownModel(target: target))
@@ -145,6 +148,11 @@ struct CountdownView: View {
                     .padding(.top, 20)
                 oppositeLink
                     .padding(.top, 20)
+                if let ride = rides.ride, rides.isRiding(routeID: target.routeID, direction: target.direction) {
+                    RideCard(ride: ride, style: style) { rides.end() }
+                        .padding(.top, 20)
+                        .transition(.opacity)
+                }
                 buttons
                     .padding(.top, 20)
             }
@@ -157,6 +165,17 @@ struct CountdownView: View {
         .task { await model.keepRefreshing() }
         .animation(crossAnimation, value: model.arrivals.map(\.id))
         .animation(crossAnimation, value: model.alerts.map(\.id))
+        .onChange(of: model.arrivals) { _, arrivals in
+            // Keep a followed bus's Live Activity as fresh as this screen
+            if following.isFollowing(target), model.lastUpdated != nil { following.update(arrivals) }
+        }
+        .sheet(isPresented: $choosingDestination) {
+            if let route, let direction = rideDirection {
+                DestinationPicker(route: route, direction: direction, boarding: target.stopCode, style: style) { code in
+                    rides.start(route: route, direction: direction, from: target.stopCode, to: code)
+                }
+            }
+        }
     }
 
     // MARK: - Parts
@@ -227,6 +246,7 @@ struct CountdownView: View {
         if arrival.expected == nil { return arrival.isAtTerminal ? "Scheduled · at terminal" : "Scheduled" }
         if let stops = arrival.stopsAway {
             if arrival.isApproachingOrAtStop { return arrival.whereText }
+            if stops == 0 { return "At the stop" }
             return stops == 1 ? "1 stop away" : "\(stops) stops away"
         }
         return arrival.whereText
@@ -321,8 +341,56 @@ struct CountdownView: View {
         favorites.contains(stopCode: target.stopCode, routeID: target.routeID, direction: target.direction)
     }
 
+    /// The direction a ride from this stop would follow
+    private var rideDirection: RouteDirection? {
+        route?.direction(serving: target.stopCode, preferring: target.direction)
+    }
+
+    private var canRide: Bool {
+        guard let direction = rideDirection, let i = direction.stops.firstIndex(of: target.stopCode) else { return false }
+        return i < direction.stops.count - 1
+    }
+
+    @ViewBuilder
+    private var liveButtons: some View {
+        let isFollowing = following.isFollowing(target)
+        let isRiding = rides.isRiding(routeID: target.routeID, direction: target.direction)
+        if !isRiding {
+            HStack(spacing: 8) {
+                if BusActivityManager.isAvailable && !model.arrivals.isEmpty {
+                    Button {
+                        if isFollowing {
+                            following.stop()
+                        } else {
+                            following.follow(target, arrivals: model.arrivals, stopName: stop?.name ?? target.stopCode,
+                                             headsign: headsign, routeType: route?.type)
+                        }
+                    } label: {
+                        Label(isFollowing ? "Following" : "Follow this bus",
+                              systemImage: isFollowing ? "bell.fill" : "bell")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(CardButtonStyle())
+                    .accessibilityHint(isFollowing ? "Stops showing this bus on the Lock Screen"
+                                                    : "Shows this bus on the Lock Screen and in the Dynamic Island")
+                }
+                if canRide {
+                    Button {
+                        choosingDestination = true
+                    } label: {
+                        Label("I'm on this bus", systemImage: "bus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(CardButtonStyle())
+                    .accessibilityHint("Counts the stops to where you're getting off and tells you when it's next")
+                }
+            }
+        }
+    }
+
     private var buttons: some View {
         VStack(spacing: 8) {
+            liveButtons
             if let stop {
                 Button {
                     let item = MKMapItem(placemark: MKPlacemark(coordinate: stop.coordinate))

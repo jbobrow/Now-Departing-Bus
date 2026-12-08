@@ -32,11 +32,14 @@ private extension WidgetBus {
         guard let first = arrivals.first, first.expected != nil,
               entry.date.timeIntervalSince(entry.fetchedAt) < 5 * 60 else { return nil }
         if first.isApproachingOrAtStop { return first.distanceText?.lowercased() }
-        if let stops = first.stopsAway { return stops == 1 ? "1 stop" : "\(stops) stops" }
+        if let stops = first.stopsAway {
+            if stops == 0 { return "at stop" }
+            return stops == 1 ? "1 stop" : "\(stops) stops"
+        }
         return first.distanceText?.replacingOccurrences(of: " away", with: "").replacingOccurrences(of: "miles", with: "mi")
     }
 
-    /// "3 stops · 11, 19"
+    /// "3 stops · 11m, 19m"
     func detailText(entry: BusEntry) -> String {
         let later = laterText(at: entry.date)
         let parts = [whereText(entry: entry), later.isEmpty ? nil : later].compactMap { $0 }

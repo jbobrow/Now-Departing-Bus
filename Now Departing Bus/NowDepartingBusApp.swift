@@ -15,6 +15,11 @@ struct NowDepartingBusApp: App {
             ContentView()
                 .environmentObject(locationManager)
                 .preferredColorScheme(.dark)
+                .task {
+                    // Set up early: picks up a followed bus from before, and shows ride alerts
+                    _ = BusActivityManager.shared
+                    _ = RideTracker.shared
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { StopIndex.shared.refreshIfNeeded() }
