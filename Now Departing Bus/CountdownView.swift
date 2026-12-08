@@ -71,13 +71,59 @@ final class CountdownModel: ObservableObject {
     }
 }
 
+/// The countdown, plus crossing the street in place: the other side swaps in
+/// on the same page, so Back always goes back to where you came from.
 struct CountdownView: View {
+    let target: CountdownTarget
+    @State private var crossed: CountdownTarget?
+    /// The last times seen on each side, so crossing back shows them at once
+    @State private var seen: [String: [Arrival]] = [:]
+    @State private var flips = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var shown: CountdownTarget { crossed ?? target }
+
+    private static func key(_ t: CountdownTarget) -> String {
+        "\(t.stopCode)|\(t.routeID)|\(t.direction.map(String.init) ?? "-")"
+    }
+
+    /// Slide the way you're crossing: over, then back
+    private var transition: AnyTransition {
+        if reduceMotion { return .opacity }
+        let toward: Edge = flips % 2 == 1 ? .trailing : .leading
+        let away: Edge = toward == .trailing ? .leading : .trailing
+        return .asymmetric(insertion: .move(edge: toward).combined(with: .opacity),
+                           removal: .move(edge: away).combined(with: .opacity))
+    }
+
+    var body: some View {
+        ZStack {
+            CountdownScreen(target: shown) { next, arrivals in
+                seen[Self.key(shown)] = arrivals
+                var next = next
+                next.initialArrivals = seen[Self.key(next)] ?? []
+                withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.35)) {
+                    flips += 1
+                    crossed = Self.key(next) == Self.key(target) ? nil : next
+                }
+            }
+            .id(Self.key(shown))
+            .transition(transition)
+        }
+        .clipped()
+        .background(Color.black.ignoresSafeArea())
+    }
+}
+
+private struct CountdownScreen: View {
     @StateObject private var model: CountdownModel
     @ObservedObject private var index = StopIndex.shared
     @ObservedObject private var favorites = FavoritesStore.shared
+    let onCross: (CountdownTarget, [Arrival]) -> Void
 
-    init(target: CountdownTarget) {
+    init(target: CountdownTarget, onCross: @escaping (CountdownTarget, [Arrival]) -> Void) {
         _model = StateObject(wrappedValue: CountdownModel(target: target))
+        self.onCross = onCross
     }
 
     private var target: CountdownTarget { model.target }
@@ -191,11 +237,7 @@ struct CountdownView: View {
 
     private func trailText(now: Date) -> String {
         var parts: [String] = []
-        let later = model.arrivals.dropFirst().prefix(3).map { arrival -> String in
-            let d = arrival.displayState(now: now)
-            if case .minutes(let m) = d { return "\(m)m" }
-            return d.shortText
-        }
+        let later = model.arrivals.dropFirst().prefix(3).map { $0.displayState(now: now).shortText }
         if !later.isEmpty { parts.append("then " + later.joined(separator: ", ")) }
         if let updated = model.lastUpdated {
             parts.append("updated \(UpdatedAgoText.ago(from: updated, now: now)) ago")
@@ -245,8 +287,10 @@ struct CountdownView: View {
     @ViewBuilder
     private var oppositeLink: some View {
         if let opposite {
-            NavigationLink(value: CountdownTarget(stopCode: opposite.stop.code, routeID: target.routeID,
-                                                  direction: opposite.direction.id)) {
+            Button {
+                onCross(CountdownTarget(stopCode: opposite.stop.code, routeID: target.routeID,
+                                        direction: opposite.direction.id), model.arrivals)
+            } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "arrow.left.arrow.right")
                         .font(.body.weight(.semibold))
@@ -264,14 +308,12 @@ struct CountdownView: View {
                             .lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
                 }
                 .padding(14)
                 .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(.plain)
+            .accessibilityHint("Shows this route from the other side of the street")
         }
     }
 
