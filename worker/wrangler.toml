@@ -1,0 +1,10 @@
+# Cloudflare Worker for live bus times. Deployed to Jon's Cloudflare account.
+# The MTA key is a secret, never in this file:
+#   npx wrangler secret put MTA_BUS_KEY
+name = "now-departing-bus"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+[vars]
+CACHE_SECONDS = "20"
