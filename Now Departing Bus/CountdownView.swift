@@ -43,7 +43,7 @@ final class CountdownModel: ObservableObject {
 
     init(target: CountdownTarget) {
         self.target = target
-        self.arrivals = target.initialArrivals
+        self.arrivals = ArrivalGroup.liveFirst(target.initialArrivals)
     }
 
     func refresh() async {
@@ -52,7 +52,7 @@ final class CountdownModel: ObservableObject {
             let mine = result.arrivals.filter {
                 $0.route == target.routeID && (target.direction == nil || $0.direction == target.direction)
             }
-            arrivals = mine.sorted { ($0.time ?? .distantFuture) < ($1.time ?? .distantFuture) }
+            arrivals = ArrivalGroup.liveFirst(mine.sorted { ($0.time ?? .distantFuture) < ($1.time ?? .distantFuture) })
             // The alerts these buses point to; all of the stop's when none do
             let referenced = Set(mine.flatMap { $0.alerts ?? [] })
             alerts = referenced.isEmpty ? result.alerts : result.alerts.filter { referenced.contains($0.id) }
@@ -87,8 +87,7 @@ struct CountdownView: View {
 
     private var headsign: String {
         if let first = model.arrivals.first { return first.displayHeadsign }
-        return route?.direction(serving: target.stopCode, preferring: target.direction)?.headsign
-            .components(separatedBy: " via ").first ?? ""
+        return route?.direction(serving: target.stopCode, preferring: target.direction)?.displayHeadsign ?? ""
     }
 
     var body: some View {
@@ -107,6 +106,8 @@ struct CountdownView: View {
                         .padding(.top, 20)
                 }
                 alertList
+                    .padding(.top, 20)
+                oppositeLink
                     .padding(.top, 20)
                 buttons
                     .padding(.top, 20)
@@ -169,6 +170,11 @@ struct CountdownView: View {
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .multilineTextAlignment(.center)
+            if ArrivalGroup.isBunched(model.arrivals) {
+                BunchingLabel()
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.top, 2)
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -227,6 +233,48 @@ struct CountdownView: View {
         }
     }
 
+    /// The same route from the stop across the street, going the other way
+    private var opposite: (stop: BusStop, direction: RouteDirection)? {
+        guard let code = stop?.opposite, let oppositeStop = index.stop(code), let route else { return nil }
+        let other = target.direction.map { 1 - $0 }
+        guard let direction = route.direction(serving: code, preferring: other),
+              direction.stops.contains(code) else { return nil }
+        return (oppositeStop, direction)
+    }
+
+    @ViewBuilder
+    private var oppositeLink: some View {
+        if let opposite {
+            NavigationLink(value: CountdownTarget(stopCode: opposite.stop.code, routeID: target.routeID,
+                                                  direction: opposite.direction.id)) {
+                HStack(spacing: 12) {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Across the street")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("To \(opposite.direction.displayHeadsign)")
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        Text([opposite.stop.name, opposite.stop.sideLabel].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(14)
+                .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     private var isFavorite: Bool {
         favorites.contains(stopCode: target.stopCode, routeID: target.routeID, direction: target.direction)
     }
@@ -273,6 +321,14 @@ struct Chip<Content: View>: View {
             .padding(.horizontal, 11)
             .padding(.vertical, 7)
             .background(Color(white: 0.14), in: Capsule())
+    }
+}
+
+/// "▲ 2 buses together"
+struct BunchingLabel: View {
+    var body: some View {
+        (Text("▲ ").foregroundStyle(Color(hex: 0xFFC53D)) + Text("2 buses together"))
+            .accessibilityLabel("Two buses are bunched together")
     }
 }
 

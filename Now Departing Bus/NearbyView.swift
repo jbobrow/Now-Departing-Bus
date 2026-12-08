@@ -12,10 +12,9 @@ struct NearbyView: View {
     @EnvironmentObject private var locationManager: LocationManager
     @ObservedObject private var index = StopIndex.shared
     @StateObject private var model = NearbyModel()
-    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     header
@@ -26,9 +25,7 @@ struct NearbyView: View {
             }
             .background(Color.black.ignoresSafeArea())
             .refreshable { await model.refresh() }
-            .navigationDestination(for: ArrivalGroup.self) { group in
-                CountdownView(target: CountdownTarget(group: group))
-            }
+            .busDestinations()
             .toolbar(.hidden, for: .navigationBar)
         }
         .onAppear { locationManager.startLocationUpdates() }
@@ -73,9 +70,7 @@ struct NearbyView: View {
             }
         } else {
             ForEach(model.entries) { entry in
-                StopCard(entry: entry, origin: locationManager.location) { group in
-                    path.append(group)
-                }
+                StopCard(entry: entry, origin: locationManager.location)
             }
         }
     }
@@ -86,7 +81,6 @@ struct NearbyView: View {
 struct StopCard: View {
     let entry: NearbyModel.StopEntry
     let origin: CLLocation?
-    let onSelect: (ArrivalGroup) -> Void
 
     @ObservedObject private var walkTimes = WalkTimes.shared
 
@@ -120,10 +114,16 @@ struct StopCard: View {
             } else {
                 ForEach(entry.groups) { group in
                     Divider().overlay(Color(white: 0.16))
-                    Button { onSelect(group) } label: {
+                    NavigationLink(value: CountdownTarget(group: group)) {
                         ArrivalRow(group: group)
+                            .padding(.horizontal, 14)
+                            .background(Color(white: 0.085))
+                            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .padding(.horizontal, -14)
                     }
                     .buttonStyle(.plain)
+                    .favoriteMenu(stopCode: group.stopCode, routeID: group.routeID,
+                                  direction: group.direction, headsign: group.headsign)
                 }
             }
         }
@@ -164,7 +164,12 @@ struct ArrivalRow: View {
                 Text("To \(group.headsign)")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                if let detail = detailText(first) {
+                if group.isBunched {
+                    BunchingLabel()
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else if let detail = detailText(first) {
                     // SBS rows add how to pay when there's room for it
                     ViewThatFits(in: .horizontal) {
                         if let payNote {

@@ -34,7 +34,8 @@ struct ArrivalGroup: Identifiable, Hashable {
         }
         return order.compactMap { key in
             guard let list = buckets[key], let first = list.first else { return nil }
-            return ArrivalGroup(stopCode: stopCode, routeID: first.route, direction: first.direction, arrivals: list)
+            return ArrivalGroup(stopCode: stopCode, routeID: first.route, direction: first.direction,
+                                arrivals: liveFirst(list))
         }
         .sorted { a, b in
             // Live buses before scheduled-only ones, then by time
@@ -42,5 +43,23 @@ struct ArrivalGroup: Identifiable, Hashable {
             if aLive != bLive { return aLive }
             return (a.first?.time ?? .distantFuture) < (b.first?.time ?? .distantFuture)
         }
+    }
+
+    /// Live predictions only, so a schedule-only bus doesn't sit among them;
+    /// the schedule when there's no live bus at all
+    static func liveFirst(_ arrivals: [Arrival]) -> [Arrival] {
+        let live = arrivals.filter { $0.expected != nil }
+        return live.isEmpty ? arrivals : live
+    }
+
+    /// Two of the next few buses within two minutes of each other: they've
+    /// bunched, and the wait after them will be long
+    var isBunched: Bool {
+        ArrivalGroup.isBunched(arrivals)
+    }
+
+    static func isBunched(_ arrivals: [Arrival], within seconds: TimeInterval = 120) -> Bool {
+        let times = arrivals.compactMap(\.expected).prefix(3)
+        return zip(times, times.dropFirst()).contains { abs($1.timeIntervalSince($0)) <= seconds }
     }
 }
