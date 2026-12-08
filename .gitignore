@@ -1,0 +1,10 @@
+.DS_Store
+xcuserdata/
+DerivedData/
+*.xcuserstate
+scripts/gtfs/
+site/
+__pycache__/
+worker/node_modules/
+worker/.wrangler/
+worker/.dev.vars
