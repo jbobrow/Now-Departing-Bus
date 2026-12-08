@@ -145,7 +145,7 @@ private struct LockScreenView: View {
             HStack(alignment: .lastTextBaseline, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     if attributes.isRide {
-                        if let next = state.nextStop, state.phase != .arrived {
+                        if let next = state.nextStop, state.phase == .riding {
                             Text("Next: \(next)").lineLimit(1)
                         }
                         Text("To \(attributes.headsign)").lineLimit(1)
@@ -212,7 +212,7 @@ struct BusLiveActivity: Widget {
                         Bar(progress: state.progress, color: state.phase == .getOffNext ? gold : attributes.style.color)
                         HStack {
                             if attributes.isRide {
-                                if let next = state.nextStop, state.phase != .arrived { Text("Next: \(next)").lineLimit(1) }
+                                if let next = state.nextStop, state.phase == .riding { Text("Next: \(next)").lineLimit(1) }
                                 Spacer(minLength: 0)
                             } else {
                                 if let away = state.stopsAwayText { Text(away) }
