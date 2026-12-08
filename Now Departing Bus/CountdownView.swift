@@ -35,7 +35,7 @@ struct CountdownTarget: Hashable {
 
 @MainActor
 final class CountdownModel: ObservableObject {
-    let target: CountdownTarget
+    @Published private(set) var target: CountdownTarget
     @Published private(set) var arrivals: [Arrival]
     @Published private(set) var alerts: [ServiceAlert] = []
     @Published private(set) var lastUpdated: Date?
@@ -46,9 +46,31 @@ final class CountdownModel: ObservableObject {
         self.arrivals = ArrivalGroup.liveFirst(target.initialArrivals)
     }
 
+    /// What each side last showed, so crossing back is instant
+    private var seen: [String: (arrivals: [Arrival], alerts: [ServiceAlert], updated: Date?)] = [:]
+
+    private static func key(_ t: CountdownTarget) -> String {
+        "\(t.stopCode)|\(t.routeID)|\(t.direction.map(String.init) ?? "-")"
+    }
+
+    /// Switch to the stop across the street, on the same screen
+    func cross(to next: CountdownTarget) {
+        seen[Self.key(target)] = (arrivals, alerts, lastUpdated)
+        let known = seen[Self.key(next)]
+        target = next
+        arrivals = known?.arrivals ?? ArrivalGroup.liveFirst(next.initialArrivals)
+        alerts = known?.alerts ?? alerts
+        lastUpdated = known?.updated
+        failed = false
+    }
+
     func refresh() async {
+        let asked = target
         do {
-            let result = try await BusTimeService.shared.arrivals(at: target.stopCode, routes: [target.routeID])
+            let result = try await BusTimeService.shared.arrivals(at: asked.stopCode, routes: [asked.routeID])
+            // Crossed the street while this was loading: drop it
+            guard Self.key(asked) == Self.key(target) else { return }
+            let target = asked
             let mine = result.arrivals.filter {
                 $0.route == target.routeID && (target.direction == nil || $0.direction == target.direction)
             }
@@ -59,7 +81,7 @@ final class CountdownModel: ObservableObject {
             lastUpdated = Date()
             failed = false
         } catch {
-            failed = arrivals.isEmpty
+            if Self.key(asked) == Self.key(target) { failed = arrivals.isEmpty }
         }
     }
 
@@ -71,13 +93,27 @@ final class CountdownModel: ObservableObject {
     }
 }
 
+/// One bus, one number. Crossing the street changes only what differs:
+/// the route stays put while the stop, times and strip move in place.
 struct CountdownView: View {
     @StateObject private var model: CountdownModel
     @ObservedObject private var index = StopIndex.shared
     @ObservedObject private var favorites = FavoritesStore.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(target: CountdownTarget) {
         _model = StateObject(wrappedValue: CountdownModel(target: target))
+    }
+
+    private var crossAnimation: Animation {
+        reduceMotion ? .easeInOut(duration: 0.25) : .snappy(duration: 0.35)
+    }
+
+    private func cross(to next: CountdownTarget) {
+        withAnimation(crossAnimation) { model.cross(to: next) }
+        Task {
+            await model.refresh()
+        }
     }
 
     private var target: CountdownTarget { model.target }
@@ -119,6 +155,8 @@ struct CountdownView: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refresh() }
         .task { await model.keepRefreshing() }
+        .animation(crossAnimation, value: model.arrivals.map(\.id))
+        .animation(crossAnimation, value: model.alerts.map(\.id))
     }
 
     // MARK: - Parts
@@ -130,11 +168,13 @@ struct CountdownView: View {
                 Text(stop?.name ?? "Stop \(target.stopCode)")
                     .font(.headline)
                     .lineLimit(2)
+                    .contentTransition(.opacity)
                 Text([headsign.isEmpty ? nil : "To \(headsign)", stop?.sideLabel.isEmpty == false ? stop?.sideLabel : nil]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
+                    .contentTransition(.opacity)
             }
             Spacer(minLength: 0)
         }
@@ -163,6 +203,7 @@ struct CountdownView: View {
                     Text(subtitle)
                         .font(.headline)
                         .foregroundStyle(Color(white: 0.8))
+                        .contentTransition(.numericText())
                 }
             }
             Text(trailText(now: now))
@@ -170,10 +211,12 @@ struct CountdownView: View {
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .multilineTextAlignment(.center)
+                .contentTransition(.numericText())
             if ArrivalGroup.isBunched(model.arrivals) {
                 BunchingLabel()
                     .font(.subheadline.weight(.semibold))
                     .padding(.top, 2)
+                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity)
@@ -191,11 +234,7 @@ struct CountdownView: View {
 
     private func trailText(now: Date) -> String {
         var parts: [String] = []
-        let later = model.arrivals.dropFirst().prefix(3).map { arrival -> String in
-            let d = arrival.displayState(now: now)
-            if case .minutes(let m) = d { return "\(m)m" }
-            return d.shortText
-        }
+        let later = model.arrivals.dropFirst().prefix(3).map { $0.displayState(now: now).shortText }
         if !later.isEmpty { parts.append("then " + later.joined(separator: ", ")) }
         if let updated = model.lastUpdated {
             parts.append("updated \(UpdatedAgoText.ago(from: updated, now: now)) ago")
@@ -219,6 +258,7 @@ struct CountdownView: View {
                 if isSBS { Chip { Text("Tap OMNY at the pole") } }
                 if isExpress { Chip { Text("Express fare") } }
             }
+            .transition(.opacity)
         }
     }
 
@@ -228,6 +268,7 @@ struct CountdownView: View {
             VStack(spacing: 8) {
                 ForEach(model.alerts) { alert in
                     AlertCard(alert: alert)
+                        .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
                 }
             }
         }
@@ -245,8 +286,10 @@ struct CountdownView: View {
     @ViewBuilder
     private var oppositeLink: some View {
         if let opposite {
-            NavigationLink(value: CountdownTarget(stopCode: opposite.stop.code, routeID: target.routeID,
-                                                  direction: opposite.direction.id)) {
+            Button {
+                cross(to: CountdownTarget(stopCode: opposite.stop.code, routeID: target.routeID,
+                                          direction: opposite.direction.id))
+            } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "arrow.left.arrow.right")
                         .font(.body.weight(.semibold))
@@ -258,20 +301,19 @@ struct CountdownView: View {
                         Text("To \(opposite.direction.displayHeadsign)")
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
+                            .contentTransition(.opacity)
                         Text([opposite.stop.name, opposite.stop.sideLabel].filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
                 }
                 .padding(14)
                 .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(.plain)
+            .accessibilityHint("Shows this route from the other side of the street")
         }
     }
 
@@ -298,7 +340,8 @@ struct CountdownView: View {
                     routeID: target.routeID,
                     direction: target.direction,
                     stopName: stop?.name ?? target.stopCode,
-                    headsign: headsign
+                    headsign: headsign,
+                    routeType: route?.type
                 ))
             } label: {
                 Label(isFavorite ? "Remove from Favorites" : "Add to Favorites",

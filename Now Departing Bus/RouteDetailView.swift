@@ -28,7 +28,9 @@ struct RouteDetailView: View {
 
     private func nearestCode(in direction: RouteDirection) -> String? {
         guard let location = locationManager.location else { return nil }
+        // Only a stop you could walk to: a route across town has no "nearest stop"
         return direction.stops.compactMap { index.stop($0) }
+            .filter { $0.location.distance(from: location) < 1600 }
             .min { $0.location.distance(from: location) < $1.location.distance(from: location) }?.code
     }
 
@@ -38,15 +40,9 @@ struct RouteDetailView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     header
                     if route.directions.count > 1 {
-                        Picker("Direction", selection: Binding(
-                            get: { direction?.id ?? 0 },
-                            set: { directionID = $0 }
-                        )) {
-                            ForEach(route.directions, id: \.id) { d in
-                                Text("To \(d.displayHeadsign)").tag(d.id)
-                            }
+                        DirectionTabs(directions: route.directions, selection: direction?.id ?? 0) { id in
+                            withAnimation(.snappy(duration: 0.25)) { directionID = id }
                         }
-                        .pickerStyle(.segmented)
                     }
                     if let direction {
                         stopList(direction)
@@ -247,5 +243,49 @@ private struct PeekStopRow: View {
         .padding(12)
         .background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .task { await model.refresh() }
+    }
+}
+
+// MARK: - Direction tabs
+
+/// The two ends of a route as tabs. Terminal names run long ("Far Rockaway
+/// Seagirt Blvd"), so unlike a segmented picker these wrap onto more lines,
+/// keep their padding and stay the same height as each other.
+struct DirectionTabs: View {
+    let directions: [RouteDirection]
+    let selection: Int
+    let onSelect: (Int) -> Void
+    @Namespace private var namespace
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(directions, id: \.id) { d in
+                let selected = d.id == selection
+                Button { onSelect(d.id) } label: {
+                    Text("To \(d.displayHeadsign)")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(selected ? Color.white : Color(white: 0.62))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, 11)
+                        .padding(.horizontal, 12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background {
+                            if selected {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(Color(white: 0.3))
+                                    .matchedGeometryEffect(id: "selection", in: namespace)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        // Every tab as tall as the tallest
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(3)
+        .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 }

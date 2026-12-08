@@ -9,20 +9,20 @@ import Foundation
 
 // MARK: - Response
 
-struct StopArrivals: Decodable {
+struct StopArrivals: Codable {
     let stop: String
     let generatedAt: Date?
     let arrivals: [Arrival]
     let alerts: [ServiceAlert]
 }
 
-struct ServiceAlert: Decodable, Identifiable, Hashable {
+struct ServiceAlert: Codable, Identifiable, Hashable {
     let id: String
     let summary: String
     let description: String?
 }
 
-enum Occupancy: String, Decodable {
+enum Occupancy: String, Codable {
     case seatsAvailable, standingAvailable, full
 
     /// Bars lit out of three
@@ -43,7 +43,7 @@ enum Occupancy: String, Decodable {
     }
 }
 
-enum Progress: String, Decodable {
+enum Progress: String, Codable {
     /// On its way to this stop
     case normal
     /// Waiting at the terminal before the trip starts
@@ -54,7 +54,7 @@ enum Progress: String, Decodable {
     case noProgress
 }
 
-struct Arrival: Decodable, Identifiable, Hashable {
+struct Arrival: Codable, Identifiable, Hashable {
     let route: String
     let name: String
     let direction: Int?
@@ -162,11 +162,11 @@ enum ArrivalDisplay: Equatable {
         }
     }
 
-    /// A short form for the trail of next times, e.g. "Now", "11", "8:52"
+    /// A short form for the trail of next times, e.g. "Now", "11m", "8:52"
     var shortText: String {
         switch self {
         case .now: return "Now"
-        case .minutes(let m): return "\(m)"
+        case .minutes(let m): return "\(m)m"
         case .scheduled(let d): return ArrivalDisplay.clock.string(from: d)
         case .unknown: return "—"
         }
