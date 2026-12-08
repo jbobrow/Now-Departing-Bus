@@ -162,11 +162,11 @@ enum ArrivalDisplay: Equatable {
         }
     }
 
-    /// A short form for the trail of next times, e.g. "Now", "11", "8:52"
+    /// A short form for the trail of next times, e.g. "Now", "11m", "8:52"
     var shortText: String {
         switch self {
         case .now: return "Now"
-        case .minutes(let m): return "\(m)"
+        case .minutes(let m): return "\(m)m"
         case .scheduled(let d): return ArrivalDisplay.clock.string(from: d)
         case .unknown: return "—"
         }
