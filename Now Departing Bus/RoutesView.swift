@@ -280,7 +280,7 @@ struct RouteTile: View {
 
     var body: some View {
         NavigationLink(value: route) {
-            RouteBadge(routeID: route.id, style: .forType(route.type))
+            RouteBadge(routeID: route.id, style: .forType(route.type), size: .medium)
                 .frame(maxWidth: .infinity)
                 .frame(height: 40)
                 .background(RouteStyle.forType(route.type).color, in: RoundedRectangle(cornerRadius: 9, style: .continuous))

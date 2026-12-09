@@ -10,11 +10,12 @@ import SwiftUI
 
 struct RouteBadge: View {
     enum Size {
-        case small, large, extraLarge
+        case small, medium, large, extraLarge
 
         var height: CGFloat {
             switch self {
             case .small: return 30
+            case .medium: return 40
             case .large: return 44
             case .extraLarge: return 58
             }
@@ -22,6 +23,7 @@ struct RouteBadge: View {
         var minWidth: CGFloat {
             switch self {
             case .small: return 48
+            case .medium: return 56
             case .large: return 68
             case .extraLarge: return 90
             }
@@ -29,6 +31,7 @@ struct RouteBadge: View {
         var fontSize: CGFloat {
             switch self {
             case .small: return 15
+            case .medium: return 19
             case .large: return 21
             case .extraLarge: return 28
             }
@@ -36,6 +39,7 @@ struct RouteBadge: View {
         var cornerRadius: CGFloat {
             switch self {
             case .small: return 8
+            case .medium: return 9
             case .large: return 11
             case .extraLarge: return 13
             }
