@@ -39,6 +39,25 @@ struct ContentView: View {
     @ObservedObject private var index = StopIndex.shared
 
     var body: some View {
+        // The bar takes its own space above the tabs, so nothing in them slides under it
+        VStack(spacing: 0) {
+            LiveBanner()
+            tabs
+        }
+        .background(Color.black.ignoresSafeArea())
+        .onOpenURL { url in
+            guard let link = FavoriteBus.link(from: url) else { return }
+            favoritesPath = NavigationPath([CountdownTarget(stopCode: link.stopCode, routeID: link.routeID,
+                                                            direction: link.direction)])
+            selectedTab = 2
+        }
+        .onChange(of: index.isLoaded, initial: true) { _, loaded in
+            // Favorites saved before they kept their route type get it now, for the widgets
+            if loaded { FavoritesStore.shared.fillRouteTypes { index.route($0)?.type } }
+        }
+    }
+
+    private var tabs: some View {
         TabView(selection: $selectedTab) {
             NearbyView()
                 .tabItem { Label("Nearby", systemImage: "location.fill") }
@@ -49,17 +68,6 @@ struct ContentView: View {
             FavoritesView(path: $favoritesPath)
                 .tabItem { Label("Favorites", systemImage: "heart.fill") }
                 .tag(2)
-        }
-        .safeAreaInset(edge: .top, spacing: 0) { LiveBanner() }
-        .onOpenURL { url in
-            guard let link = FavoriteBus.link(from: url) else { return }
-            favoritesPath = NavigationPath([CountdownTarget(stopCode: link.stopCode, routeID: link.routeID,
-                                                            direction: link.direction)])
-            selectedTab = 2
-        }
-        .onChange(of: index.isLoaded, initial: true) { _, loaded in
-            // Favorites saved before they kept their route type get it now, for the widgets
-            if loaded { FavoritesStore.shared.fillRouteTypes { index.route($0)?.type } }
         }
     }
 }
