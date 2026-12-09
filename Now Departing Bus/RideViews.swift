@@ -46,6 +46,7 @@ struct DestinationPicker: View {
                     .buttonStyle(.plain)
                     .id(stop.code)
                     .listRowBackground(Color(white: selection == stop.code ? 0.14 : 0.085))
+                    .accessibilityAddTraits(selection == stop.code ? .isSelected : [])
                 }
                 .scrollContentBackground(.hidden)
                 .onAppear {
@@ -72,7 +73,8 @@ struct DestinationPicker: View {
                     }
                 } label: {
                     Text(selection.flatMap { index.stop($0)?.name }.map { "Ride to \($0)" } ?? "Choose a stop")
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(ProminentButtonStyle())
@@ -101,7 +103,7 @@ struct RideCard: View {
                         .foregroundStyle(.secondary)
                     Text(ride.destination.name)
                         .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
                 Spacer()
                 Text(ride.stopsLeft <= 1 ? "Get off next stop" : "\(ride.stopsLeft) stops")
@@ -110,6 +112,7 @@ struct RideCard: View {
                     .contentTransition(.numericText())
             }
             ProgressBar(progress: Double(ride.reached) / Double(max(1, ride.stops.count - 1)), color: style.color)
+                .accessibilityHidden(true)
             HStack {
                 if let next = ride.nextStop {
                     Text("Next: \(next.name)")
@@ -124,7 +127,7 @@ struct RideCard: View {
         }
         .padding(14)
         .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .animation(.snappy, value: ride.reached)
+        .animation(Motion.animation(), value: ride.reached)
     }
 }
 
@@ -150,21 +153,28 @@ struct LiveBanner: View {
     @ObservedObject private var rides = RideTracker.shared
     @ObservedObject private var following = BusActivityManager.shared
     @ObservedObject private var index = StopIndex.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
             if let ride = rides.ride {
                 bar(routeID: ride.routeID,
                     text: ride.stopsLeft <= 1 ? "Get off next stop" : "Riding to \(ride.destination.name)",
-                    action: "End ride") { rides.end() }
+                    action: "End ride") {
+                    Haptics.remove()
+                    rides.end()
+                }
             } else if let followed = following.followed {
                 bar(routeID: followed.routeID,
                     text: "Waiting at \(index.stop(followed.stopCode)?.name ?? "your stop")",
-                    action: "Stop") { following.stop() }
+                    action: "Stop") {
+                    Haptics.remove()
+                    following.stop()
+                }
             }
         }
-        .animation(.snappy, value: rides.ride?.routeID)
-        .animation(.snappy, value: following.followed?.routeID)
+        .animation(Motion.animation(), value: rides.ride?.routeID)
+        .animation(Motion.animation(), value: following.followed?.routeID)
     }
 
     private func bar(routeID: String, text: String, action: String, perform: @escaping () -> Void) -> some View {
@@ -172,7 +182,7 @@ struct LiveBanner: View {
             RouteBadgeMini(routeID: routeID, style: index.style(for: routeID))
             Text(text)
                 .font(.footnote.weight(.semibold))
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             Spacer(minLength: 8)
             Button(action: perform) {
                 Text(action)
@@ -183,10 +193,12 @@ struct LiveBanner: View {
                     .background(Color.accentColor, in: Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityHint(action == "Stop" ? "Stops showing this bus on the Lock Screen" : "Stops counting the stops")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(Color(white: 0.11))
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .accessibilityElement(children: .contain)
+        .transition(Motion.transition(.move(edge: .top).combined(with: .opacity)))
     }
 }

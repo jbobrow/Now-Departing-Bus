@@ -107,6 +107,13 @@ final class FavoritesStore: ObservableObject {
         save()
     }
 
+    /// The phone's list, as the watch receives it
+    func replace(with favorites: [FavoriteBus]) {
+        guard favorites != self.favorites else { return }
+        self.favorites = favorites
+        save()
+    }
+
     private func save() {
         if let data = try? JSONEncoder().encode(favorites) {
             defaults.set(data, forKey: Self.key)
