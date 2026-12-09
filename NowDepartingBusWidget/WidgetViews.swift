@@ -26,7 +26,7 @@ private extension WidgetBus {
         arrivals.dropFirst().prefix(2).map { $0.displayState(now: date).shortText }.joined(separator: ", ")
     }
 
-    /// Where the next bus is: "3 stops", "at stop", "1.2 mi". Only while the
+    /// Where the next bus is: "3 stops" or "at stop", never miles. Only while the
     /// fetch is recent; a count from a while ago would mislead.
     func whereText(entry: BusEntry) -> String? {
         guard let first = arrivals.first, first.expected != nil,
@@ -36,7 +36,7 @@ private extension WidgetBus {
             if stops == 0 { return "at stop" }
             return stops == 1 ? "1 stop" : "\(stops) stops"
         }
-        return first.distanceText?.replacingOccurrences(of: " away", with: "").replacingOccurrences(of: "miles", with: "mi")
+        return nil
     }
 
     /// "3 stops · 11m, 19m"

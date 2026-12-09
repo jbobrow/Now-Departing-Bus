@@ -124,13 +124,15 @@ struct Arrival: Codable, Identifiable, Hashable {
         return .minutes(Int(seconds / 60))
     }
 
-    /// Bus Time's wording for where the bus is, or stops away without it
+    /// Where the bus is, counted in stops. Bus Time's own wording only for "approaching" and
+    /// "at stop": its miles read like your own distance from the stop, so they're left out.
     var whereText: String? {
         if isAtTerminal && expected == nil { return "At terminal" }
-        if let distanceText, !distanceText.isEmpty {
+        if isApproachingOrAtStop, let distanceText {
             return distanceText.prefix(1).uppercased() + distanceText.dropFirst()
         }
         if let stopsAway {
+            if stopsAway == 0 { return "At the stop" }
             return stopsAway == 1 ? "1 stop away" : "\(stopsAway) stops away"
         }
         return nil
