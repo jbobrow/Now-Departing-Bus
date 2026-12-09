@@ -12,6 +12,7 @@ struct NearbyView: View {
     @EnvironmentObject private var locationManager: LocationManager
     @ObservedObject private var index = StopIndex.shared
     @StateObject private var model = NearbyModel()
+    @AppStorage(Onboarding.completedKey) private var hasCompletedOnboarding = false
 
     var body: some View {
         NavigationStack {
@@ -28,7 +29,11 @@ struct NearbyView: View {
             .busDestinations()
             .toolbar(.hidden, for: .navigationBar)
         }
-        .onAppear { locationManager.startLocationUpdates() }
+        // Not behind the walkthrough: it asks for location itself, on the page that explains why
+        .onAppear { if hasCompletedOnboarding { locationManager.startLocationUpdates() } }
+        .onChange(of: hasCompletedOnboarding) { _, done in
+            if done { locationManager.startLocationUpdates() }
+        }
         .onChange(of: locationManager.location) { _, location in model.update(location: location) }
         .onChange(of: index.isLoaded) { _, _ in model.update(location: locationManager.location) }
         .task(id: model.entries.map(\.id)) {
