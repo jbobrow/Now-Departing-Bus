@@ -138,13 +138,52 @@ struct RoutesView: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .padding(.top, 6)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+            FlowLayout(spacing: 8) {
                 ForEach(routes) { route in
                     RouteTile(route: route,
                               openRoute: { path.append($0) },
                               openCountdown: { path.append($0) })
                 }
             }
+        }
+    }
+}
+
+// MARK: - Flow
+
+/// Lays children left to right at their own widths, wrapping to a new line
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > width {
+                y += line + spacing
+                x = 0
+                line = 0
+            }
+            x += size.width + spacing
+            line = max(line, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + line)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                y += line + spacing
+                x = bounds.minX
+                line = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            line = max(line, size.height)
         }
     }
 }
@@ -280,10 +319,8 @@ struct RouteTile: View {
 
     var body: some View {
         NavigationLink(value: route) {
-            RouteBadge(routeID: route.id, style: .forType(route.type))
-                .frame(maxWidth: .infinity)
-                .frame(height: 40)
-                .background(RouteStyle.forType(route.type).color, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            // Exploration: each tile keeps its own fitted width, like on Nearby
+            RouteBadge(routeID: route.id, style: .forType(route.type), size: .large)
         }
         .buttonStyle(.plain)
         .contextMenu {
