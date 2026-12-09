@@ -157,7 +157,8 @@
   // Actual size where it fits; smaller on a phone
   let scale = 1;
   function resize() {
-    scale = Math.min(1, (root.clientWidth - 12) / 426);
+    // Actual size when the window has room for it; otherwise as big as fits the width and the height
+    scale = Math.max(.5, Math.min(1, root.clientWidth / 438, (innerHeight - 120) / 898));
     phone.style.transform = `translateX(${6 * scale}px) scale(${scale})`;
     fit.style.width = `${438 * scale}px`;
     fit.style.height = `${898 * scale}px`;

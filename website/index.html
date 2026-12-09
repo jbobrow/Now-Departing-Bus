@@ -29,9 +29,9 @@
   /* ---------- Black top ---------- */
 
   .top { display: flex; justify-content: center; padding: 4.5rem 1rem 0; }
-  .hero { width: 100%; max-width: 1120px; display: flex; align-items: flex-end; justify-content: space-between; gap: 3rem; }
-  .copy { flex: 1 1 420px; display: flex; flex-direction: column; gap: 2rem; padding-bottom: 6rem; }
-  .title { font-size: 6rem; line-height: .95; font-weight: bold; letter-spacing: -.125rem; }
+  .hero { width: 100%; max-width: 1320px; display: flex; align-items: flex-end; justify-content: space-between; gap: 2.5rem; }
+  .copy { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 2rem; padding-bottom: 6rem; }
+  .title { font-size: min(6rem, 6.6vw); white-space: nowrap; line-height: .95; font-weight: bold; letter-spacing: -.125rem; }
   .title .kern-rt { letter-spacing: .02em; }
   /* Bus rides as a superscript: its top meets Departing's cap height, tucked in close to the g */
   .title .bus {
@@ -82,10 +82,7 @@
   /* ---------- Light bottom half ---------- */
 
   .light { background: #F4F2EC; color: #1c1c1e; padding: 3rem 1rem 2.5rem; display: flex; flex-direction: column; align-items: center; }
-  .kinds { display: flex; gap: 8px; justify-content: center; margin-bottom: .6rem; }
-  .kinds button { border: 0; background: transparent; font: 600 14px var(--hn); color: #8e8e93; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
-  .kinds button[aria-pressed="true"] { background: #1c1c1e; color: #fff; }
-  .hint { font-size: 13px; color: #8e8e93; margin-bottom: 3.5rem; }
+  .hint { font-size: 13px; color: #8e8e93; margin-bottom: 3.5rem; text-align: center; }
 
   .features { width: 100%; max-width: 1120px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
   .feature { position: relative; aspect-ratio: 1; border-radius: 28px; overflow: hidden; background: #000; color: #fff; }
@@ -112,17 +109,20 @@
   @media (max-width: 1080px) {
     .features { max-width: 640px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+  @media (max-width: 1240px) and (min-width: 1001px) { .title { font-size: 5.4vw; } }
+  /* Copy, then the phone, then the stop standing on the ground */
+  @media (max-width: 1000px) {
+    .hero { flex-direction: column; align-items: center; gap: 2.5rem; }
+    .copy { padding-bottom: 0; align-self: stretch; min-width: 0; max-width: 560px; margin: 0 auto; }
+  }
   @media (max-width: 760px) {
     .top { padding-top: 3rem; }
-    .hero { flex-direction: column; align-items: center; gap: 2.5rem; }
-    .copy { padding-bottom: 0; }
     .title { font-size: 3.4rem; letter-spacing: -.06rem; }
     .tagline { font-size: 1.5rem; }
     .pole { height: 120px; }
   }
   @media (max-width: 560px) {
     .features { max-width: 300px; grid-template-columns: 1fr; }
-    .kinds { flex-wrap: wrap; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -142,6 +142,9 @@
         </a>
       </div>
 
+      <!-- The app itself, on a loop (demo.js): beside the copy, as on nowdeparting.app -->
+      <section class="demo" id="demo" aria-label="The app: Nearby, a countdown, Wait for bus, I'm on this bus, Routes and Favorites"></section>
+
       <div class="stop" id="stop" tabindex="0" role="button" aria-label="A bus stop sign. Tap to see another kind of stop.">
         <div class="sign">
           <div class="band">
@@ -158,11 +161,7 @@
   </div>
 
   <div class="light">
-    <div class="kinds" id="kinds" aria-label="Kinds of bus stop"></div>
     <p class="hint">New York has five kinds of bus stop. The app knows them all.</p>
-
-    <!-- The app itself, at actual size, on a loop (demo.js) -->
-    <section class="demo" id="demo" aria-label="The app: Nearby, a countdown, Wait for bus, I'm on this bus, Routes and Favorites"></section>
 
     <section class="features" aria-label="Features">
       <div class="feature">
@@ -212,14 +211,6 @@
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let i = 0, mins = 0, timer;
 
-  const buttons = stops.map((s, n) => {
-    const b = document.createElement("button");
-    b.textContent = s.kind;
-    b.addEventListener("click", () => { show(n); restart(); });
-    $("kinds").appendChild(b);
-    return b;
-  });
-
   function show(n) {
     i = (n + stops.length) % stops.length;
     const s = stops[i];
@@ -230,7 +221,6 @@
     $("next").textContent = s.next;
     mins = 3 + ((i * 3 + 2) % 7);
     $("mins").textContent = `${mins} MIN`;
-    buttons.forEach((b, k) => b.setAttribute("aria-pressed", k === i));
   }
 
   // The countdown ticks down; when its bus arrives, the next kind of stop comes along
