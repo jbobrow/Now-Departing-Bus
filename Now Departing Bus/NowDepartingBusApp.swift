@@ -19,11 +19,13 @@ struct NowDepartingBusApp: App {
         _ = RideTracker.shared
         // Favorites follow to the watch app
         WatchSyncManager.shared.activate()
+        ReviewMoments.configure()
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .tracksReviewEligibility()
                 .environmentObject(locationManager)
                 .preferredColorScheme(.dark)
         }
