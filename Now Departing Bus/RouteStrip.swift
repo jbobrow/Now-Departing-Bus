@@ -2,7 +2,9 @@
 //  RouteStrip.swift
 //  Now Departing Bus
 //
-//  The six stops before yours, with the next buses drawn where they are.
+//  The stops before yours, with the next buses drawn where they are. It
+//  starts folded into one row (where the next bus is), so the buttons below
+//  are on screen when the page opens; a tap opens the six stops.
 //  A bus "N stops away" is past the stop N before yours, on its way to the
 //  next one.
 //
@@ -17,6 +19,8 @@ struct RouteStrip: View {
     let style: RouteStyle
 
     @ObservedObject private var index = StopIndex.shared
+    /// Folded every time the page opens
+    @State private var expanded = false
 
     static let stopsShown = 6
     private let rowHeight: CGFloat = 30
@@ -38,6 +42,9 @@ struct RouteStrip: View {
             // With no bus on the strip, say how far back the next one is
             let beyond = markers.isEmpty ? arrivals.first(where: { ($0.stopsAway ?? 0) > hereRow && $0.expected != nil }) : nil
 
+            if !expanded {
+                folded(hereRow: here - start)
+            } else {
             VStack(alignment: .leading, spacing: 8) {
                 if let beyond {
                     Text(beyondText(beyond))
@@ -65,11 +72,60 @@ struct RouteStrip: View {
                     }
                 }
                 .frame(height: rowHeight * CGFloat(codes.count))
+                .clipped()
+
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.up")
+                    Text("Hide stops")
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color(white: 0.5))
+                .padding(.leading, lineX + 18)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { withAnimation(.snappy) { expanded = false } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilitySummary(hereRow: hereRow))
+            .accessibilityHint("Hides the stops")
+            .accessibilityAddTraits(.isButton)
+            }
         }
+    }
+
+    /// One row: where the next bus is, and a way to see the stops
+    private func folded(hereRow: Int) -> some View {
+        let next = arrivals.first(where: { $0.expected != nil && $0.stopsAway != nil })
+        return Button {
+            withAnimation(.snappy) { expanded = true }
+        } label: {
+            HStack(spacing: 10) {
+                RouteBadgeMini(routeID: route.id, style: style)
+                Text(foldedText(next))
+                    .font(.subheadline)
+                    .foregroundStyle(Color(white: 0.75))
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                HStack(spacing: 4) {
+                    Text("Stops")
+                    Image(systemName: "chevron.down")
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color(white: 0.5))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(foldedText(next))
+        .accessibilityHint("Shows the stops before yours")
+    }
+
+    private func foldedText(_ next: Arrival?) -> String {
+        guard let next, let away = next.stopsAway else { return "No live bus position yet" }
+        if away == 0 || next.isApproachingOrAtStop { return "Next bus is at your stop" }
+        return away == 1 ? "Next bus 1 stop away" : "Next bus \(away) stops away"
     }
 
     private func stopRow(code: String, isHere: Bool, isPast: Bool) -> some View {

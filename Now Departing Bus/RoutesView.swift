@@ -10,13 +10,14 @@ import SwiftUI
 import CoreLocation
 
 enum RouteBorough: String, CaseIterable, Identifiable {
-    case bronx = "Bx", brooklyn = "B", manhattan = "M", queens = "Q", statenIsland = "SI", express = "Exp"
+    // In the order the pills show
+    case brooklyn = "B", queens = "Q", manhattan = "M", bronx = "Bx", statenIsland = "SI", express = "Exp"
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
-        case .bronx: return "Bronx"
+        case .bronx: return "The Bronx"
         case .brooklyn: return "Brooklyn"
         case .manhattan: return "Manhattan"
         case .queens: return "Queens"
@@ -56,6 +57,8 @@ struct RoutesView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    ScreenHeader(title: "Routes")
+                    SearchField(text: $query, prompt: "Route, street or stop code")
                     if query.trimmingCharacters(in: .whitespaces).isEmpty {
                         boroughPicker
                         grid
@@ -68,21 +71,14 @@ struct RoutesView: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Routes")
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: "Route, street or stop code")
+            .toolbar(.hidden, for: .navigationBar)
             .busDestinations()
         }
     }
 
     private var boroughPicker: some View {
-        Picker("Borough", selection: Binding(get: { borough }, set: { boroughRaw = $0.rawValue })) {
-            ForEach(RouteBorough.allCases) { b in
-                Text(b.rawValue).tag(b)
-            }
-        }
-        .pickerStyle(.segmented)
-        .accessibilityLabel("Borough")
+        BoroughPills(selection: Binding(get: { borough }, set: { boroughRaw = $0.rawValue }))
+            .padding(.horizontal, -16)
     }
 
     private func routes(in borough: RouteBorough) -> [BusRoute] {
@@ -114,7 +110,7 @@ struct RoutesView: View {
         }
 
         if visible.isEmpty && !all.isEmpty {
-            Text("No \(borough == .express ? "express" : borough.name) routes run in the next hour.")
+            Text("No \(borough == .express ? "express" : borough == .bronx ? "Bronx" : borough.name) routes run in the next hour.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .padding(.top, 8)
@@ -153,6 +149,126 @@ struct RoutesView: View {
     }
 }
 
+// MARK: - Search
+
+/// A search box that sits in the page, under the title like the other tabs
+struct SearchField: View {
+    @Binding var text: String
+    let prompt: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField(prompt, text: $text)
+                    .focused($focused)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                if !text.isEmpty {
+                    Button { text = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear")
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            if focused {
+                Button("Cancel") {
+                    text = ""
+                    focused = false
+                }
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: focused)
+    }
+}
+
+// MARK: - Borough pills
+
+/// The boroughs in full, one scrolling row of pills. The chosen one scrolls into view, the
+/// trailing edge fades to show there's more, and the first few visits give a small nudge.
+struct BoroughPills: View {
+    @Binding var selection: RouteBorough
+    @AppStorage("boroughPillsHints") private var hintsShown = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var nudge: CGFloat = 0
+
+    private static let hintVisits = 3
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(RouteBorough.allCases) { b in
+                        pill(b)
+                            .id(b)
+                    }
+                }
+                .offset(x: nudge)
+            }
+            // The margins are as wide as the fades, so the first and last pills come to rest clear of them
+            .contentMargins(.leading, 16, for: .scrollContent)
+            .contentMargins(.trailing, 32, for: .scrollContent)
+            .mask {
+                HStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 12)
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 28)
+                }
+            }
+            .onAppear {
+                proxy.scrollTo(selection, anchor: .center)
+                hint()
+            }
+            .onChange(of: selection) { _, new in
+                withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(new, anchor: .center) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Borough")
+    }
+
+    private func pill(_ b: RouteBorough) -> some View {
+        let selected = b == selection
+        return Button {
+            selection = b
+        } label: {
+            Text(b.name)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(selected ? Color.black : Color.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 9)
+                .background(selected ? Color.white : Color(white: 0.14), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// Slide the row left a little and back, so it reads as scrollable
+    private func hint() {
+        guard hintsShown < Self.hintVisits, !reduceMotion else { return }
+        hintsShown += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            withAnimation(.easeOut(duration: 0.35)) { nudge = -36 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { nudge = 0 }
+            }
+        }
+    }
+}
+
 // MARK: - Tile
 
 /// A route in the grid: tap for its stops, press and hold for the nearest stop's next buses
@@ -161,13 +277,16 @@ struct RouteTile: View {
     let openRoute: (BusRoute) -> Void
     let openCountdown: (CountdownTarget) -> Void
     @EnvironmentObject private var locationManager: LocationManager
+    @ObservedObject private var favorites = FavoritesStore.shared
 
     var body: some View {
         NavigationLink(value: route) {
-            RouteBadge(routeID: route.id, style: .forType(route.type))
+            RouteBadge(routeID: route.id, style: .forType(route.type), size: .medium)
                 .frame(maxWidth: .infinity)
                 .frame(height: 40)
                 .background(RouteStyle.forType(route.type).color, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .favoriteBadge(favorites.favorites.contains { $0.routeID == route.id })
+                .accessibilityValue(favorites.favorites.contains { $0.routeID == route.id } ? "Favorite" : "")
         }
         .buttonStyle(.plain)
         .contextMenu {

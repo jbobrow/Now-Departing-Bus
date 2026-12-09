@@ -1,0 +1,192 @@
+//
+//  RideViews.swift
+//  Now Departing Bus
+//
+//  Choosing where to get off, and the ride in progress on the countdown.
+//
+
+import SwiftUI
+
+/// The stops after yours on this route and direction; pick the one you're going to
+struct DestinationPicker: View {
+    let route: BusRoute
+    let direction: RouteDirection
+    let boarding: String
+    let style: RouteStyle
+    let onStart: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var index = StopIndex.shared
+    @State private var selection: String?
+
+    private var later: [BusStop] {
+        guard let i = direction.stops.firstIndex(of: boarding) else { return [] }
+        return direction.stops[(i + 1)...].compactMap { index.stop($0) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { proxy in
+                List(later, id: \.code) { stop in
+                    Button {
+                        selection = stop.code
+                    } label: {
+                        HStack {
+                            Text(stop.name)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if selection == stop.code {
+                                Image(systemName: "checkmark")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(style.color)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .id(stop.code)
+                    .listRowBackground(Color(white: selection == stop.code ? 0.14 : 0.085))
+                }
+                .scrollContentBackground(.hidden)
+                .onAppear {
+                    let last = RideTracker.lastDestination(routeID: route.id, direction: direction.id)
+                    if let last, later.contains(where: { $0.code == last }) {
+                        selection = last
+                        proxy.scrollTo(last, anchor: .center)
+                    }
+                }
+            }
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("Where are you getting off?")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    if let selection {
+                        onStart(selection)
+                        dismiss()
+                    }
+                } label: {
+                    Text(selection.flatMap { index.stop($0)?.name }.map { "Ride to \($0)" } ?? "Choose a stop")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(ProminentButtonStyle())
+                .disabled(selection == nil)
+                .opacity(selection == nil ? 0.4 : 1)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+            }
+        }
+        .presentationDragIndicator(.visible)
+    }
+}
+
+/// The ride in progress: stops to go, a bar, and a way to end it
+struct RideCard: View {
+    let ride: RideTracker.Ride
+    let style: RouteStyle
+    let onEnd: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Riding to")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(ride.destination.name)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                }
+                Spacer()
+                Text(ride.stopsLeft <= 1 ? "Get off next stop" : "\(ride.stopsLeft) stops")
+                    .font(.headline)
+                    .foregroundStyle(ride.stopsLeft <= 1 ? Color(hex: 0xFFC53D) : .primary)
+                    .contentTransition(.numericText())
+            }
+            ProgressBar(progress: Double(ride.reached) / Double(max(1, ride.stops.count - 1)), color: style.color)
+            HStack {
+                if let next = ride.nextStop {
+                    Text("Next: \(next.name)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Button("End ride", action: onEnd)
+                    .font(.caption.weight(.semibold))
+            }
+        }
+        .padding(14)
+        .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .animation(.snappy, value: ride.reached)
+    }
+}
+
+struct ProgressBar: View {
+    let progress: Double
+    let color: Color
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color(white: 0.2))
+                Capsule().fill(color)
+                    .frame(width: max(6, geometry.size.width * progress))
+            }
+        }
+        .frame(height: 6)
+    }
+}
+
+/// A slim bar above every tab while a ride or a followed bus is on the Lock Screen,
+/// so there is always one obvious way to end it
+struct LiveBanner: View {
+    @ObservedObject private var rides = RideTracker.shared
+    @ObservedObject private var following = BusActivityManager.shared
+    @ObservedObject private var index = StopIndex.shared
+
+    var body: some View {
+        Group {
+            if let ride = rides.ride {
+                bar(routeID: ride.routeID,
+                    text: ride.stopsLeft <= 1 ? "Get off next stop" : "Riding to \(ride.destination.name)",
+                    action: "End ride") { rides.end() }
+            } else if let followed = following.followed {
+                bar(routeID: followed.routeID,
+                    text: "Waiting at \(index.stop(followed.stopCode)?.name ?? "your stop")",
+                    action: "Stop") { following.stop() }
+            }
+        }
+        .animation(.snappy, value: rides.ride?.routeID)
+        .animation(.snappy, value: following.followed?.routeID)
+    }
+
+    private func bar(routeID: String, text: String, action: String, perform: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            RouteBadgeMini(routeID: routeID, style: index.style(for: routeID))
+            Text(text)
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Button(action: perform) {
+                Text(action)
+                    .font(.footnote.weight(.bold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .foregroundStyle(.white)
+                    .background(Color.accentColor, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color(white: 0.11))
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+}

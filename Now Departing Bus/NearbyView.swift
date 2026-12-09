@@ -38,18 +38,7 @@ struct NearbyView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Nearby")
-                .font(.system(size: 34, weight: .heavy))
-                .tracking(-0.5)
-            if let updated = model.lastUpdated {
-                UpdatedAgoText(date: updated)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding(.top, 12)
-        .padding(.bottom, 4)
+        ScreenHeader(title: "Nearby", updated: model.lastUpdated)
     }
 
     @ViewBuilder
@@ -144,6 +133,7 @@ struct ArrivalRow: View {
     let group: ArrivalGroup
 
     @ObservedObject private var index = StopIndex.shared
+    @ObservedObject private var favorites = FavoritesStore.shared
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
@@ -159,6 +149,9 @@ struct ArrivalRow: View {
 
         return HStack(spacing: 12) {
             RouteBadge(routeID: group.routeID, style: display.isScheduled ? style.greyed() : style)
+                .favoriteBadge(favorites.contains(stopCode: group.stopCode, routeID: group.routeID,
+                                                  direction: group.direction),
+                               outlineColor: Color(white: 0.085), size: 11)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("To \(group.headsign)")
@@ -221,6 +214,40 @@ struct ArrivalRow: View {
 }
 
 // MARK: - Bits
+
+/// The big title at the top of each tab, the same on all three, with an
+/// optional "Updated 6s ago" under it and a control on the right
+struct ScreenHeader<Trailing: View>: View {
+    let title: String
+    var updated: Date?
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 34, weight: .heavy))
+                    .tracking(-0.5)
+                    .accessibilityAddTraits(.isHeader)
+                if let updated {
+                    UpdatedAgoText(date: updated)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            trailing()
+        }
+        .padding(.top, 12)
+        .padding(.bottom, 4)
+    }
+}
+
+extension ScreenHeader where Trailing == EmptyView {
+    init(title: String, updated: Date? = nil) {
+        self.init(title: title, updated: updated) { EmptyView() }
+    }
+}
 
 /// "Updated 6s ago", ticking each second
 struct UpdatedAgoText: View {

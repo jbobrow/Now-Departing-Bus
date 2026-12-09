@@ -100,6 +100,9 @@ struct CountdownView: View {
     @ObservedObject private var index = StopIndex.shared
     @ObservedObject private var favorites = FavoritesStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var following = BusActivityManager.shared
+    @ObservedObject private var rides = RideTracker.shared
+    @State private var choosingDestination = false
 
     init(target: CountdownTarget) {
         _model = StateObject(wrappedValue: CountdownModel(target: target))
@@ -145,6 +148,11 @@ struct CountdownView: View {
                     .padding(.top, 20)
                 oppositeLink
                     .padding(.top, 20)
+                if let ride = rides.ride, rides.isRiding(routeID: target.routeID, direction: target.direction) {
+                    RideCard(ride: ride, style: style) { rides.end() }
+                        .padding(.top, 20)
+                        .transition(.opacity)
+                }
                 buttons
                     .padding(.top, 20)
             }
@@ -157,6 +165,17 @@ struct CountdownView: View {
         .task { await model.keepRefreshing() }
         .animation(crossAnimation, value: model.arrivals.map(\.id))
         .animation(crossAnimation, value: model.alerts.map(\.id))
+        .onChange(of: model.arrivals) { _, arrivals in
+            // Keep a followed bus's Live Activity as fresh as this screen
+            if following.isFollowing(target), model.lastUpdated != nil { following.update(arrivals) }
+        }
+        .sheet(isPresented: $choosingDestination) {
+            if let route, let direction = rideDirection {
+                DestinationPicker(route: route, direction: direction, boarding: target.stopCode, style: style) { code in
+                    rides.start(route: route, direction: direction, from: target.stopCode, to: code)
+                }
+            }
+        }
     }
 
     // MARK: - Parts
@@ -164,6 +183,8 @@ struct CountdownView: View {
     private var titleRow: some View {
         HStack(spacing: 12) {
             RouteBadge(routeID: target.routeID, style: style, size: .large)
+                .favoriteBadge(isFavorite, size: 16)
+                .animation(.snappy, value: isFavorite)
             VStack(alignment: .leading, spacing: 2) {
                 Text(stop?.name ?? "Stop \(target.stopCode)")
                     .font(.headline)
@@ -227,6 +248,7 @@ struct CountdownView: View {
         if arrival.expected == nil { return arrival.isAtTerminal ? "Scheduled · at terminal" : "Scheduled" }
         if let stops = arrival.stopsAway {
             if arrival.isApproachingOrAtStop { return arrival.whereText }
+            if stops == 0 { return "At the stop" }
             return stops == 1 ? "1 stop away" : "\(stops) stops away"
         }
         return arrival.whereText
@@ -264,13 +286,12 @@ struct CountdownView: View {
 
     @ViewBuilder
     private var alertList: some View {
-        if !model.alerts.isEmpty {
-            VStack(spacing: 8) {
-                ForEach(model.alerts) { alert in
-                    AlertCard(alert: alert)
-                        .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
-                }
-            }
+        if model.alerts.count == 1, let alert = model.alerts.first {
+            AlertCard(alert: alert)
+                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+        } else if model.alerts.count > 1 {
+            AlertStack(alerts: model.alerts)
+                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
         }
     }
 
@@ -321,8 +342,56 @@ struct CountdownView: View {
         favorites.contains(stopCode: target.stopCode, routeID: target.routeID, direction: target.direction)
     }
 
+    /// The direction a ride from this stop would follow
+    private var rideDirection: RouteDirection? {
+        route?.direction(serving: target.stopCode, preferring: target.direction)
+    }
+
+    private var canRide: Bool {
+        guard let direction = rideDirection, let i = direction.stops.firstIndex(of: target.stopCode) else { return false }
+        return i < direction.stops.count - 1
+    }
+
+    @ViewBuilder
+    private var liveButtons: some View {
+        let isFollowing = following.isFollowing(target)
+        let isRiding = rides.isRiding(routeID: target.routeID, direction: target.direction)
+        if !isRiding {
+            HStack(spacing: 8) {
+                if BusActivityManager.isAvailable && !model.arrivals.isEmpty {
+                    Button {
+                        if isFollowing {
+                            following.stop()
+                        } else {
+                            following.follow(target, arrivals: model.arrivals, stopName: stop?.name ?? target.stopCode,
+                                             headsign: headsign, routeType: route?.type)
+                        }
+                    } label: {
+                        Label(isFollowing ? "Stop waiting" : "Wait for bus",
+                              systemImage: isFollowing ? "signpost.right.fill" : "signpost.right")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(CardButtonStyle())
+                    .accessibilityHint(isFollowing ? "Stops showing this bus on the Lock Screen"
+                                                    : "Shows this bus on the Lock Screen and in the Dynamic Island")
+                }
+                if canRide {
+                    Button {
+                        choosingDestination = true
+                    } label: {
+                        Label("I'm on this bus", systemImage: "bus.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(CardButtonStyle())
+                    .accessibilityHint("Counts the stops to where you're getting off and tells you when it's next")
+                }
+            }
+        }
+    }
+
     private var buttons: some View {
         VStack(spacing: 8) {
+            liveButtons
             if let stop {
                 Button {
                     let item = MKMapItem(placemark: MKPlacemark(coordinate: stop.coordinate))
@@ -409,6 +478,49 @@ struct AlertCard: View {
     }
 }
 
+/// Several alerts folded into one row, so they don't push the buttons off the screen
+struct AlertStack: View {
+    let alerts: [ServiceAlert]
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color(hex: 0xFFC53D))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(alerts.count) service alerts")
+                            .font(.subheadline.weight(.semibold))
+                        if !expanded, let first = alerts.first {
+                            Text(first.summary)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
+                }
+                .padding(12)
+                .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(expanded ? "Hides the alerts" : "Shows the alerts")
+
+            if expanded {
+                ForEach(alerts) { alert in
+                    AlertCard(alert: alert)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+        }
+    }
+}
+
 struct CardButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -417,5 +529,19 @@ struct CardButtonStyle: ButtonStyle {
             .padding(.vertical, 14)
             .background(Color(white: configuration.isPressed ? 0.18 : 0.11),
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+/// The main call to action: larger, filled with the accent blue
+struct ProminentButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(.white)
+            .padding(.vertical, 18)
+            .background(Color.accentColor.opacity(configuration.isPressed ? 0.75 : 1),
+                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

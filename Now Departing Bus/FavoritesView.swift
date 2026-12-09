@@ -52,32 +52,74 @@ final class FavoritesModel: ObservableObject {
 struct FavoritesView: View {
     @ObservedObject private var favorites = FavoritesStore.shared
     @StateObject private var model = FavoritesModel()
+    @ObservedObject private var following = BusActivityManager.shared
+    @ObservedObject private var index = StopIndex.shared
     @Binding var path: NavigationPath
+    /// Offers waved away, by favorite and bus, so the same bus isn't offered again
+    @State private var declined: Set<String> = []
+
+    /// The soonest favorite whose live bus is under 10 minutes away, if it isn't already followed
+    private var offer: (favorite: FavoriteBus, arrival: Arrival)? {
+        guard BusActivityManager.isAvailable, following.followed == nil else { return nil }
+        let now = Date()
+        return favorites.favorites.compactMap { favorite -> (FavoriteBus, Arrival)? in
+            guard let first = model.arrivals[favorite.id]?.first, first.expected != nil,
+                  let time = first.time, time.timeIntervalSince(now) < 10 * 60,
+                  time.timeIntervalSince(now) > 60,
+                  !declined.contains(favorite.id + (first.vehicle ?? "")) else { return nil }
+            return (favorite, first)
+        }
+        .min { ($0.1.time ?? .distantFuture) < ($1.1.time ?? .distantFuture) }
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
             Group {
                 if favorites.favorites.isEmpty {
-                    VStack {
+                    VStack(alignment: .leading) {
+                        ScreenHeader(title: "Favorites")
                         Spacer()
                         MessageCard(
                             symbol: "heart",
                             title: "No favorites yet",
                             message: "Press and hold any bus on Nearby or a route's stop, or open one and tap Add to Favorites."
                         )
-                        .padding(.horizontal, 16)
                         Spacer()
                     }
+                    .padding(.horizontal, 16)
                 } else {
                     List {
-                        if let updated = model.lastUpdated {
-                            UpdatedAgoText(date: updated)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
-                                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                        // The title and offer sit in their own section, so the favorites'
+                        // card rounds its top corners as well as its bottom ones
+                        Section {
+                        ScreenHeader(title: "Favorites", updated: model.lastUpdated) {
+                            EditButton()
+                                .font(.body.weight(.semibold))
                         }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
+                        .moveDisabled(true)
+                        .deleteDisabled(true)
+                        if let offer {
+                            FollowOffer(favorite: offer.favorite, arrival: offer.arrival,
+                                        style: index.style(for: offer.favorite.routeID)) {
+                                let f = offer.favorite
+                                following.follow(CountdownTarget(favorite: f), arrivals: model.arrivals[f.id] ?? [],
+                                                 stopName: index.stop(f.stopCode)?.name ?? f.stopName,
+                                                 headsign: offer.arrival.displayHeadsign,
+                                                 routeType: f.routeType ?? index.route(f.routeID)?.type)
+                            } onDecline: {
+                                withAnimation { _ = declined.insert(offer.favorite.id + (offer.arrival.vehicle ?? "")) }
+                            }
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
+                            .moveDisabled(true)
+                            .deleteDisabled(true)
+                        }
+                        }
+                        Section {
                         ForEach(favorites.favorites) { favorite in
                             NavigationLink(value: CountdownTarget(favorite: favorite)) {
                                 FavoriteRow(favorite: favorite,
@@ -90,14 +132,17 @@ struct FavoritesView: View {
                         }
                         .onDelete(perform: favorites.remove(atOffsets:))
                         .onMove(perform: favorites.move(fromOffsets:toOffset:))
+                        }
                     }
+                    .listSectionSpacing(0)
                     .scrollContentBackground(.hidden)
+                    // No grouped-list margin on top, so the title sits where Nearby's does
+                    .contentMargins(.top, 0, for: .scrollContent)
                     .refreshable { await model.refresh(favorites.favorites) }
-                    .toolbar { EditButton() }
                 }
             }
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Favorites")
+            .toolbar(.hidden, for: .navigationBar)
             .busDestinations()
             .task(id: favorites.favorites.map(\.id)) {
                 await model.keepRefreshing(favorites.favorites)
@@ -171,5 +216,48 @@ struct FavoriteRow: View {
             }
         }
         .padding(.vertical, 6)
+    }
+}
+
+/// "M15 in 6 min at 1 Av / E 14 St": put it on the Lock Screen?
+struct FollowOffer: View {
+    let favorite: FavoriteBus
+    let arrival: Arrival
+    let style: RouteStyle
+    let onFollow: () -> Void
+    let onDecline: () -> Void
+    @ObservedObject private var index = StopIndex.shared
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 10)) { context in
+            HStack(spacing: 12) {
+                Image(systemName: "signpost.right.fill")
+                    .font(.title3)
+                    .foregroundStyle(style.color)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(BusRoute.shortName(for: favorite.routeID)) in \(arrival.displayState(now: context.date).text)")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Wait for it on the Lock Screen at \(index.stop(favorite.stopCode)?.name ?? favorite.stopName)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 4)
+                Button("Wait", action: onFollow)
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderedProminent)
+                    .tint(style.color)
+                Button(action: onDecline) {
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .padding(6)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Not now")
+            }
+            .padding(12)
+            .background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
     }
 }

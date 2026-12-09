@@ -18,6 +18,9 @@ extension View {
     func busDestinations() -> some View {
         navigationDestination(for: CountdownTarget.self) { target in
             CountdownView(target: target)
+                // A new bus in the same place in the stack (a widget link opened over
+                // another countdown) gets a fresh screen, not the old one's model
+                .id("\(target.stopCode)|\(target.routeID)|\(target.direction.map(String.init) ?? "-")")
         }
         .navigationDestination(for: BusRoute.self) { route in
             RouteDetailView(route: route)

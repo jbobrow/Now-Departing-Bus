@@ -323,5 +323,6 @@ struct NowDepartingBusWidgetBundle: WidgetBundle {
     var body: some Widget {
         NowDepartingBusWidget()
         NowDepartingBusLockScreenWidget()
+        BusLiveActivity()
     }
 }
