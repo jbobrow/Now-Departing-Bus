@@ -43,6 +43,10 @@ struct RoutesView: View {
     @AppStorage("routesShowAll") private var showAll = false
     @State private var query = ""
     @State private var path = NavigationPath()
+    @State private var showAbout = false
+    /// Opened once the About sheet has closed
+    @State private var afterAbout: AboutDestination?
+    @State private var aboutDestination: AboutDestination?
 
     private var borough: RouteBorough {
         RouteBorough(rawValue: boroughRaw) ?? RouteBorough.nearest(to: locationManager.location, index: index)
@@ -62,6 +66,11 @@ struct RoutesView: View {
                     if query.trimmingCharacters(in: .whitespaces).isEmpty {
                         boroughPicker
                         grid
+                        // At the foot of the routes, as at the foot of the subway app's lines
+                        SignatureButton { showAbout = true }
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 24)
+                            .padding(.bottom, 8)
                     } else {
                         SearchResults(query: query)
                     }
@@ -73,6 +82,27 @@ struct RoutesView: View {
             .background(Color.black.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .busDestinations()
+        }
+        .sheet(isPresented: $showAbout, onDismiss: {
+            aboutDestination = afterAbout
+            afterAbout = nil
+        }) {
+            BusAboutPage { destination in
+                afterAbout = destination
+                showAbout = false
+            }
+            .presentationDetents([.large])
+            .presentationCornerRadius(22)
+            .presentationBackground(.regularMaterial)
+            .presentationDragIndicator(.visible)
+        }
+        .fullScreenCover(item: $aboutDestination) { destination in
+            switch destination {
+            case .onboarding:
+                OnboardingView { aboutDestination = nil }
+            case .whatsNew(let whatsNew):
+                WhatsNewView(whatsNew: whatsNew) { aboutDestination = nil }
+            }
         }
     }
 
