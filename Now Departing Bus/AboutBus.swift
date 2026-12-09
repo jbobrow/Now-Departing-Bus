@@ -10,7 +10,7 @@
 import SwiftUI
 
 extension AboutApp {
-    static let nowDepartingBus = AboutApp(
+    @MainActor static let nowDepartingBus = AboutApp(
         name: "Now Departing Bus",
         icon: AppIconStandIn.image,
         description: "Real-time New York City bus departures for the stops around you and your favorite buses, "
