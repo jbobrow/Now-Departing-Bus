@@ -284,13 +284,12 @@ struct CountdownView: View {
 
     @ViewBuilder
     private var alertList: some View {
-        if !model.alerts.isEmpty {
-            VStack(spacing: 8) {
-                ForEach(model.alerts) { alert in
-                    AlertCard(alert: alert)
-                        .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
-                }
-            }
+        if model.alerts.count == 1, let alert = model.alerts.first {
+            AlertCard(alert: alert)
+                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+        } else if model.alerts.count > 1 {
+            AlertStack(alerts: model.alerts)
+                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
         }
     }
 
@@ -474,6 +473,49 @@ struct AlertCard: View {
             .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Several alerts folded into one row, so they don't push the buttons off the screen
+struct AlertStack: View {
+    let alerts: [ServiceAlert]
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color(hex: 0xFFC53D))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(alerts.count) service alerts")
+                            .font(.subheadline.weight(.semibold))
+                        if !expanded, let first = alerts.first {
+                            Text(first.summary)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
+                }
+                .padding(12)
+                .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(expanded ? "Hides the alerts" : "Shows the alerts")
+
+            if expanded {
+                ForEach(alerts) { alert in
+                    AlertCard(alert: alert)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+        }
     }
 }
 
