@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Now Departing Bus app icon, option D. 1024 x 1024 artboard. Bus drawn whole (runs past the artboard), unclipped, so it can be moved and scaled. -->
+  <g id="Background">
+    <rect id="Sign_blue" width="1024" height="1024" fill="#0039A6"/>
+  </g>
+  <g id="Bus">
+    <path id="Body" d="M273.0,1165.0 V255.5 Q273.0,145 383.5,145 H1012.5 Q1123.0,145 1123.0,255.5 V1165.0 Z" fill="#FFFFFF"/>
+    <rect id="Destination_sign" x="392.0" y="204.5" width="612.0" height="76.5" rx="12.8" fill="#0039A6"/>
+    <rect id="Windshield" x="341.0" y="340.5" width="714.0" height="365.5" rx="38.2" fill="#0039A6"/>
+    <circle id="Headlight_Left" cx="392.0" cy="910.0" r="63.8" fill="#0039A6"/>
+    <path id="Mirror_arm_Left" d="M273.0,289.5 H154.0 V400.0" fill="none" stroke="#FFFFFF" stroke-width="27.2" stroke-linejoin="round"/>
+    <rect id="Mirror_Left" x="111.5" y="383.0" width="85.0" height="187.0" rx="25.5" fill="#FFFFFF"/>
+    <rect id="Wheel_Left" x="341.0" y="1165.0" width="136.0" height="102.0" rx="25.5" fill="#FFFFFF"/>
+    <circle id="Headlight_Right" cx="1004.0" cy="910.0" r="63.8" fill="#0039A6"/>
+    <path id="Mirror_arm_Right" d="M1123.0,289.5 H1242.0 V400.0" fill="none" stroke="#FFFFFF" stroke-width="27.2" stroke-linejoin="round"/>
+    <rect id="Mirror_Right" x="1199.5" y="383.0" width="85.0" height="187.0" rx="25.5" fill="#FFFFFF"/>
+    <rect id="Wheel_Right" x="919.0" y="1165.0" width="136.0" height="102.0" rx="25.5" fill="#FFFFFF"/>
+  </g>
+  <g id="Guides" display="none">
+    <rect id="iOS_corner_preview" width="1024" height="1024" rx="229" fill="none" stroke="#FF00FF" stroke-width="2"/>
+    <line x1="341.3" y1="0" x2="341.3" y2="1024" stroke="#FF00FF"/><line x1="0" y1="341.3" x2="1024" y2="341.3" stroke="#FF00FF"/>
+  </g>
+</svg>
