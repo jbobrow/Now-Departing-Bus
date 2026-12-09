@@ -15,9 +15,9 @@ extension AboutApp {
         icon: AppIconStandIn.image,
         description: "Real-time New York City bus departures for the stops around you and your favorite buses, "
             + "on iPhone, Apple Watch, widgets and the Lock Screen.",
-        website: URL(string: "https://jbobrow.github.io/Now-Departing-Bus/"),
+        website: URL(string: "https://nycbus.jonbobrow.com/"),
         support: URL(string: "mailto:jbobrow+nycbus@gmail.com?subject=Now%20Departing%20Bus"),
-        privacy: URL(string: "https://jbobrow.github.io/Now-Departing-Bus/privacy.html"),
+        privacy: URL(string: "https://nycbus.jonbobrow.com/privacy.html"),
         credits: "Arrival times from MTA Bus Time. Stops and routes from the MTA's GTFS schedules.")
 }
 
