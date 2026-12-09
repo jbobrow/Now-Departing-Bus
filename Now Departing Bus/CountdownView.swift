@@ -103,6 +103,7 @@ struct CountdownView: View {
     @ObservedObject private var following = BusActivityManager.shared
     @ObservedObject private var rides = RideTracker.shared
     @State private var choosingDestination = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(target: CountdownTarget) {
         _model = StateObject(wrappedValue: CountdownModel(target: target))
@@ -113,6 +114,7 @@ struct CountdownView: View {
     }
 
     private func cross(to next: CountdownTarget) {
+        Haptics.add()
         withAnimation(crossAnimation) { model.cross(to: next) }
         Task {
             await model.refresh()
@@ -149,7 +151,10 @@ struct CountdownView: View {
                 oppositeLink
                     .padding(.top, 20)
                 if let ride = rides.ride, rides.isRiding(routeID: target.routeID, direction: target.direction) {
-                    RideCard(ride: ride, style: style) { rides.end() }
+                    RideCard(ride: ride, style: style) {
+                        Haptics.remove()
+                        rides.end()
+                    }
                         .padding(.top, 20)
                         .transition(.opacity)
                 }
@@ -172,6 +177,7 @@ struct CountdownView: View {
         .sheet(isPresented: $choosingDestination) {
             if let route, let direction = rideDirection {
                 DestinationPicker(route: route, direction: direction, boarding: target.stopCode, style: style) { code in
+                    Haptics.add()
                     rides.start(route: route, direction: direction, from: target.stopCode, to: code)
                 }
             }
@@ -184,7 +190,7 @@ struct CountdownView: View {
         HStack(spacing: 12) {
             RouteBadge(routeID: target.routeID, style: style, size: .large)
                 .favoriteBadge(isFavorite, size: 16)
-                .animation(.snappy, value: isFavorite)
+                .animation(Motion.animation(), value: isFavorite)
             VStack(alignment: .leading, spacing: 2) {
                 Text(stop?.name ?? "Stop \(target.stopCode)")
                     .font(.headline)
@@ -199,6 +205,8 @@ struct CountdownView: View {
             }
             Spacer(minLength: 0)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder
@@ -212,6 +220,11 @@ struct CountdownView: View {
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 30)
                 if model.lastUpdated == nil && !model.failed { ProgressView() }
+                if model.failed {
+                    Button("Try Again") { Task { await model.refresh() } }
+                        .font(.subheadline.weight(.semibold))
+                        .buttonStyle(.borderedProminent)
+                }
             } else {
                 Text(display.text)
                     .font(.system(size: 76, weight: .heavy))
@@ -241,6 +254,19 @@ struct CountdownView: View {
             }
         }
         .frame(maxWidth: .infinity)
+        // One sentence for VoiceOver, not a number and a list of fragments
+        .accessibilityElement(children: model.arrivals.isEmpty ? .contain : .ignore)
+        .accessibilityLabel(spokenSummary(now: now))
+    }
+
+    private func spokenSummary(now: Date) -> String {
+        guard let first = model.arrivals.first else { return "" }
+        var parts = ["Next bus " + first.displayState(now: now).spokenText.lowercased()]
+        if let subtitle = subtitle(first) { parts.append(subtitle) }
+        let later = model.arrivals.dropFirst().prefix(3).map { $0.displayState(now: now).spokenText.lowercased() }
+        if !later.isEmpty { parts.append("then " + later.joined(separator: ", ")) }
+        if ArrivalGroup.isBunched(model.arrivals) { parts.append("Two buses are bunched together") }
+        return parts.joined(separator: ". ")
     }
 
     private func subtitle(_ arrival: Arrival?) -> String? {
@@ -288,10 +314,10 @@ struct CountdownView: View {
     private var alertList: some View {
         if model.alerts.count == 1, let alert = model.alerts.first {
             AlertCard(alert: alert)
-                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                .transition(Motion.transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top))))
         } else if model.alerts.count > 1 {
             AlertStack(alerts: model.alerts)
-                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                .transition(Motion.transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top))))
         }
     }
 
@@ -357,12 +383,16 @@ struct CountdownView: View {
         let isFollowing = following.isFollowing(target)
         let isRiding = rides.isRiding(routeID: target.routeID, direction: target.direction)
         if !isRiding {
-            HStack(spacing: 8) {
+            // Side by side; with large text, one above the other so neither wraps into a tower
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            layout {
                 if BusActivityManager.isAvailable && !model.arrivals.isEmpty {
                     Button {
                         if isFollowing {
+                            Haptics.remove()
                             following.stop()
                         } else {
+                            Haptics.add()
                             following.follow(target, arrivals: model.arrivals, stopName: stop?.name ?? target.stopCode,
                                              headsign: headsign, routeType: route?.type)
                         }
@@ -404,6 +434,7 @@ struct CountdownView: View {
                 .buttonStyle(CardButtonStyle())
             }
             Button {
+                if isFavorite { Haptics.remove() } else { Haptics.add() }
                 favorites.toggle(FavoriteBus(
                     stopCode: target.stopCode,
                     routeID: target.routeID,
@@ -449,10 +480,11 @@ struct AlertCard: View {
     @State private var expanded = false
 
     var body: some View {
-        Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+        Button { withMotion { expanded.toggle() } } label: {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(Color(hex: 0xFFC53D))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(alert.summary)
                         .font(.subheadline.weight(.semibold))
@@ -470,11 +502,14 @@ struct AlertCard: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(expanded ? 180 : 0))
+                    .accessibilityHidden(true)
             }
             .padding(12)
             .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Service alert: \(alert.summary)")
+        .accessibilityHint(expanded ? "Hides the details" : "Shows the details")
     }
 }
 
@@ -482,13 +517,15 @@ struct AlertCard: View {
 struct AlertStack: View {
     let alerts: [ServiceAlert]
     @State private var expanded = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 8) {
-            Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+            Button { withMotion { expanded.toggle() } } label: {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(Color(hex: 0xFFC53D))
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("\(alerts.count) service alerts")
                             .font(.subheadline.weight(.semibold))
@@ -496,7 +533,7 @@ struct AlertStack: View {
                             Text(first.summary)
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                         }
                     }
                     Spacer(minLength: 0)
@@ -514,7 +551,7 @@ struct AlertStack: View {
             if expanded {
                 ForEach(alerts) { alert in
                     AlertCard(alert: alert)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .transition(Motion.transition(.opacity.combined(with: .move(edge: .top))))
                 }
             }
         }
@@ -541,7 +578,7 @@ struct ProminentButtonStyle: ButtonStyle {
             .padding(.vertical, 18)
             .background(Color.accentColor.opacity(configuration.isPressed ? 0.75 : 1),
                         in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .scaleEffect(configuration.isPressed && !Motion.isReduced ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

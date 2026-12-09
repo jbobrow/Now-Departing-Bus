@@ -118,7 +118,7 @@ struct RoutesView: View {
 
         if hidden > 0 || showAll {
             Button {
-                withAnimation { showAll.toggle() }
+                withMotion { showAll.toggle() }
             } label: {
                 Text(showAll ? "Hide routes not running in the next hour"
                              : "Show all · \(hidden) not running in the next hour")
@@ -183,10 +183,10 @@ struct SearchField: View {
                     text = ""
                     focused = false
                 }
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .transition(Motion.transition(.move(edge: .trailing).combined(with: .opacity)))
             }
         }
-        .animation(.snappy, value: focused)
+        .animation(Motion.animation(), value: focused)
     }
 }
 
@@ -240,6 +240,7 @@ struct BoroughPills: View {
     private func pill(_ b: RouteBorough) -> some View {
         let selected = b == selection
         return Button {
+            if b != selection { Haptics.select() }
             selection = b
         } label: {
             Text(b.name)
@@ -254,6 +255,7 @@ struct BoroughPills: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(selected ? "" : "Shows \(b.name) routes")
     }
 
     /// Slide the row left a little and back, so it reads as scrollable
@@ -286,9 +288,9 @@ struct RouteTile: View {
                 .frame(height: 40)
                 .background(RouteStyle.forType(route.type).color, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .favoriteBadge(favorites.favorites.contains { $0.routeID == route.id })
-                .accessibilityValue(favorites.favorites.contains { $0.routeID == route.id } ? "Favorite" : "")
         }
         .buttonStyle(.plain)
+        .accessibilityHint("Shows its stops. Touch and hold for the next buses near you.")
         .contextMenu {
             Button { openRoute(route) } label: {
                 Label("All stops", systemImage: "list.bullet")
@@ -414,14 +416,20 @@ struct StopSearchRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(stop.name)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text([stop.sideLabel, "#\(stop.code)"].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            // Name and side on one line when they fit, else one under the other
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(stop.name)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    detail
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(stop.name)
+                        .font(.subheadline.weight(.semibold))
+                    detail
+                }
             }
             HStack(spacing: 6) {
                 ForEach(stop.routes.prefix(6), id: \.self) { id in
@@ -437,5 +445,15 @@ struct StopSearchRow: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(stop.name), \(stop.sideLabel), stop \(stop.code)")
+        .accessibilityValue("Routes " + stop.routes.map { RouteBadge.spokenName($0, style: index.style(for: $0)) }
+            .joined(separator: ", "))
+    }
+
+    private var detail: some View {
+        Text([stop.sideLabel, "#\(stop.code)"].filter { !$0.isEmpty }.joined(separator: " · "))
+            .font(.caption)
+            .foregroundStyle(.secondary)
     }
 }

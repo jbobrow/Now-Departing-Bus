@@ -15,6 +15,7 @@ struct RouteDetailView: View {
     @ObservedObject private var index = StopIndex.shared
     @ObservedObject private var favorites = FavoritesStore.shared
     @State private var directionID: Int?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var style: RouteStyle { .forType(route.type) }
 
@@ -42,7 +43,8 @@ struct RouteDetailView: View {
                     header
                     if route.directions.count > 1 {
                         DirectionTabs(directions: route.directions, selection: direction?.id ?? 0) { id in
-                            withAnimation(.snappy(duration: 0.25)) { directionID = id }
+                            if id != direction?.id { Haptics.add() }
+                            withMotion(.snappy(duration: 0.25)) { directionID = id }
                         }
                     }
                     if let direction {
@@ -58,7 +60,7 @@ struct RouteDetailView: View {
             .task(id: direction?.id) {
                 guard let direction, let code = nearestCode(in: direction) else { return }
                 try? await Task.sleep(nanoseconds: 150_000_000)
-                withAnimation { proxy.scrollTo(code, anchor: .center) }
+                withMotion(.default) { proxy.scrollTo(code, anchor: .center) }
             }
         }
     }
@@ -113,11 +115,12 @@ struct RouteDetailView: View {
                             }
                         }
                         .frame(width: 20)
+                        .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(stop?.name ?? code)
                                 .font(.subheadline.weight(code == nearest ? .bold : .regular))
                                 .foregroundStyle(code == nearest ? Color.white : Color(white: 0.8))
-                                .lineLimit(1)
+                                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                             if code == nearest, let stop, let location = locationManager.location {
                                 (Text("Nearest stop · ") + WalkTime.format(WalkTime.estimatedSeconds(stop.location.distance(from: location))))
                                     .font(.caption)
@@ -131,6 +134,8 @@ struct RouteDetailView: View {
                     }
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(isFavorite ? "Favorite" : "")
                 }
                 .buttonStyle(.plain)
                 .favoriteMenu(stopCode: code, routeID: route.id, direction: direction.id,
@@ -288,6 +293,7 @@ struct DirectionTabs: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityHint(selected ? "" : "Shows the stops going this way")
             }
         }
         // Every tab as tall as the tallest

@@ -14,8 +14,11 @@ final class FavoritesModel: ObservableObject {
     @Published private(set) var arrivals: [String: [Arrival]] = [:]
     @Published private(set) var loaded: Set<String> = []
     @Published private(set) var lastUpdated: Date?
+    /// The last refresh reached none of the stops
+    @Published private(set) var isOffline = false
 
     func refresh(_ favorites: [FavoriteBus]) async {
+        var answered = 0
         // One request per stop, asking only for the routes favorited there
         let byStop = Dictionary(grouping: favorites, by: \.stopCode)
         await withTaskGroup(of: (String, [FavoriteBus], StopArrivals?).self) { group in
@@ -26,6 +29,9 @@ final class FavoritesModel: ObservableObject {
                 }
             }
             for await (_, list, result) in group {
+                // Cut short because the tab went away: nothing failed
+                if Task.isCancelled { return }
+                if result != nil { answered += 1 }
                 for favorite in list {
                     if let result {
                         let mine = result.arrivals.filter {
@@ -38,7 +44,9 @@ final class FavoritesModel: ObservableObject {
                 }
             }
         }
-        lastUpdated = Date()
+        if Task.isCancelled { return }
+        isOffline = answered == 0 && !byStop.isEmpty
+        if !isOffline { lastUpdated = Date() }
     }
 
     func keepRefreshing(_ favorites: [FavoriteBus]) async {
@@ -101,16 +109,26 @@ struct FavoritesView: View {
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
                         .moveDisabled(true)
                         .deleteDisabled(true)
+                        if model.isOffline {
+                            OfflineNote { Task { await model.refresh(favorites.favorites) } }
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
+                                .moveDisabled(true)
+                                .deleteDisabled(true)
+                        }
                         if let offer {
                             FollowOffer(favorite: offer.favorite, arrival: offer.arrival,
                                         style: index.style(for: offer.favorite.routeID)) {
                                 let f = offer.favorite
-                                following.follow(CountdownTarget(favorite: f), arrivals: model.arrivals[f.id] ?? [],
+                                Haptics.add()
+                            following.follow(CountdownTarget(favorite: f), arrivals: model.arrivals[f.id] ?? [],
                                                  stopName: index.stop(f.stopCode)?.name ?? f.stopName,
                                                  headsign: offer.arrival.displayHeadsign,
                                                  routeType: f.routeType ?? index.route(f.routeID)?.type)
                             } onDecline: {
-                                withAnimation { _ = declined.insert(offer.favorite.id + (offer.arrival.vehicle ?? "")) }
+                                Haptics.remove()
+                                withMotion { _ = declined.insert(offer.favorite.id + (offer.arrival.vehicle ?? "")) }
                             }
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
@@ -130,7 +148,10 @@ struct FavoritesView: View {
                                           direction: favorite.direction, headsign: favorite.headsign)
                             .listRowBackground(Color(white: 0.085))
                         }
-                        .onDelete(perform: favorites.remove(atOffsets:))
+                        .onDelete { offsets in
+                            Haptics.remove()
+                            favorites.remove(atOffsets: offsets)
+                        }
                         .onMove(perform: favorites.move(fromOffsets:toOffset:))
                         }
                     }
@@ -156,6 +177,7 @@ struct FavoriteRow: View {
     let arrivals: [Arrival]
     let loaded: Bool
     @ObservedObject private var index = StopIndex.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
@@ -169,53 +191,110 @@ struct FavoriteRow: View {
         let style = index.style(for: favorite.routeID)
         let later = arrivals.dropFirst().prefix(2).map { $0.displayState(now: now).shortText }
         let headsign = first?.displayHeadsign ?? favorite.headsign
+        let badge = RouteBadge(routeID: favorite.routeID,
+                               style: display.isScheduled || (loaded && first == nil) ? style.greyed() : style)
+        let stopName = Text(index.stop(favorite.stopCode)?.name ?? favorite.stopName)
+            .font(.subheadline.weight(.semibold))
 
-        return HStack(spacing: 12) {
-            RouteBadge(routeID: favorite.routeID, style: display.isScheduled || (loaded && first == nil) ? style.greyed() : style)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(index.stop(favorite.stopCode)?.name ?? favorite.stopName)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                Group {
-                    if ArrivalGroup.isBunched(arrivals) {
-                        // The warning first, so it isn't the part that gets cut off
-                        Text("▲ ").foregroundStyle(Color(hex: 0xFFC53D)) + Text("bunched · To \(headsign)")
-                    } else if let whereText = first?.whereText, first?.expected != nil {
-                        ViewThatFits(in: .horizontal) {
-                            Text("To \(headsign) · \(whereText)")
-                            Text("To \(headsign)")
-                        }
-                    } else {
-                        Text(headsign.isEmpty ? "" : "To \(headsign)")
+        return Group {
+            if typeSize.isAccessibilitySize {
+                // Large text: the tile and minutes on top, then the stop and destination in full
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        badge
+                        Spacer(minLength: 8)
+                        time(display: display, first: first)
                     }
+                    stopName
+                    detail(first: first, headsign: headsign)
+                    trail(later: later, display: display, first: first)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 2) {
-                if !loaded {
-                    ProgressView()
-                } else {
-                    Text(display.text)
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(display.isScheduled || first == nil ? .secondary : .primary)
-                        .monospacedDigit()
-                    HStack(spacing: 4) {
-                        if !later.isEmpty {
-                            Text(later.joined(separator: ", ")).monospacedDigit()
-                        } else if display.isScheduled {
-                            Text("scheduled")
-                        }
-                        if let occupancy = first?.occupancy { CrowdingBars(occupancy: occupancy) }
+            } else {
+                HStack(spacing: 12) {
+                    badge
+                    VStack(alignment: .leading, spacing: 2) {
+                        stopName.lineLimit(1)
+                        detail(first: first, headsign: headsign)
+                            .lineLimit(1)
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        time(display: display, first: first)
+                        trail(later: later, display: display, first: first)
+                    }
                 }
             }
         }
         .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func time(display: ArrivalDisplay, first: Arrival?) -> some View {
+        if !loaded {
+            ProgressView()
+                .accessibilityLabel("Loading")
+        } else {
+            Text(display.text)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(display.isScheduled || first == nil ? .secondary : .primary)
+                .monospacedDigit()
+        }
+    }
+
+    @ViewBuilder
+    private func trail(later: [String], display: ArrivalDisplay, first: Arrival?) -> some View {
+        if loaded {
+            HStack(spacing: 4) {
+                if !later.isEmpty {
+                    Text(later.joined(separator: ", ")).monospacedDigit()
+                } else if display.isScheduled {
+                    Text("scheduled")
+                }
+                if let occupancy = first?.occupancy { CrowdingBars(occupancy: occupancy) }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private func detail(first: Arrival?, headsign: String) -> some View {
+        Group {
+            if ArrivalGroup.isBunched(arrivals) {
+                // The warning first, so it isn't the part that gets cut off
+                Text("▲ ").foregroundStyle(Color(hex: 0xFFC53D)) + Text("bunched · To \(headsign)")
+            } else if let whereText = first?.whereText, first?.expected != nil {
+                ViewThatFits(in: .horizontal) {
+                    Text("To \(headsign) · \(whereText)")
+                    Text("To \(headsign)")
+                }
+            } else {
+                Text(headsign.isEmpty ? "" : "To \(headsign)")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// The favorites' times couldn't be fetched: say so, with a way to try again
+struct OfflineNote: View {
+    let retry: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "wifi.slash")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text("Couldn't reach Bus Time")
+                .font(.subheadline.weight(.semibold))
+            Spacer(minLength: 4)
+            Button("Try Again", action: retry)
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(.borderless)
+        }
+        .padding(12)
+        .background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -227,23 +306,30 @@ struct FollowOffer: View {
     let onFollow: () -> Void
     let onDecline: () -> Void
     @ObservedObject private var index = StopIndex.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
-            HStack(spacing: 12) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                                                      : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 Image(systemName: "signpost.right.fill")
                     .font(.title3)
                     .foregroundStyle(style.color)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(BusRoute.shortName(for: favorite.routeID)) in \(arrival.displayState(now: context.date).text)")
                         .font(.subheadline.weight(.semibold))
                     Text("Wait for it on the Lock Screen at \(index.stop(favorite.stopCode)?.name ?? favorite.stopName)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 }
-                Spacer(minLength: 4)
+                .accessibilityElement(children: .combine)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
+                HStack(spacing: 12) {
                 Button("Wait", action: onFollow)
+                    .accessibilityHint("Shows this bus on the Lock Screen and in the Dynamic Island")
                     .font(.subheadline.weight(.semibold))
                     .buttonStyle(.borderedProminent)
                     .tint(style.color)
@@ -255,6 +341,7 @@ struct FollowOffer: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Not now")
+                }
             }
             .padding(12)
             .background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
