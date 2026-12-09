@@ -365,8 +365,8 @@ struct CountdownView: View {
                                              headsign: headsign, routeType: route?.type)
                         }
                     } label: {
-                        Label(isFollowing ? "Stop following" : "Follow this bus",
-                              systemImage: isFollowing ? "bell.slash" : "bell")
+                        Label(isFollowing ? "Stop waiting" : "Wait for bus",
+                              systemImage: isFollowing ? "signpost.right.fill" : "signpost.right")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(CardButtonStyle())

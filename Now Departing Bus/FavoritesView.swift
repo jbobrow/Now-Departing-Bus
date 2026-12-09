@@ -227,13 +227,13 @@ struct FollowOffer: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(BusRoute.shortName(for: favorite.routeID)) in \(arrival.displayState(now: context.date).text)")
                         .font(.subheadline.weight(.semibold))
-                    Text("Follow it on the Lock Screen from \(index.stop(favorite.stopCode)?.name ?? favorite.stopName)")
+                    Text("Wait for it on the Lock Screen at \(index.stop(favorite.stopCode)?.name ?? favorite.stopName)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
                 Spacer(minLength: 4)
-                Button("Follow", action: onFollow)
+                Button("Wait", action: onFollow)
                     .font(.subheadline.weight(.semibold))
                     .buttonStyle(.borderedProminent)
                     .tint(style.color)

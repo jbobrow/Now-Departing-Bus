@@ -159,7 +159,7 @@ struct LiveBanner: View {
                     action: "End ride") { rides.end() }
             } else if let followed = following.followed {
                 bar(routeID: followed.routeID,
-                    text: "Following to \(index.stop(followed.stopCode)?.name ?? "your stop")",
+                    text: "Waiting at \(index.stop(followed.stopCode)?.name ?? "your stop")",
                     action: "Stop") { following.stop() }
             }
         }
