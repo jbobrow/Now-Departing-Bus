@@ -89,6 +89,9 @@ struct FavoritesView: View {
                     .padding(.horizontal, 16)
                 } else {
                     List {
+                        // The title and offer sit in their own section, so the favorites'
+                        // card rounds its top corners as well as its bottom ones
+                        Section {
                         ScreenHeader(title: "Favorites", updated: model.lastUpdated) {
                             EditButton()
                                 .font(.body.weight(.semibold))
@@ -115,6 +118,8 @@ struct FavoritesView: View {
                             .moveDisabled(true)
                             .deleteDisabled(true)
                         }
+                        }
+                        Section {
                         ForEach(favorites.favorites) { favorite in
                             NavigationLink(value: CountdownTarget(favorite: favorite)) {
                                 FavoriteRow(favorite: favorite,
@@ -127,7 +132,9 @@ struct FavoritesView: View {
                         }
                         .onDelete(perform: favorites.remove(atOffsets:))
                         .onMove(perform: favorites.move(fromOffsets:toOffset:))
+                        }
                     }
+                    .listSectionSpacing(0)
                     .scrollContentBackground(.hidden)
                     // No grouped-list margin on top, so the title sits where Nearby's does
                     .contentMargins(.top, 0, for: .scrollContent)
