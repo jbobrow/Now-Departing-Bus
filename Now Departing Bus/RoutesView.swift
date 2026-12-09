@@ -10,13 +10,14 @@ import SwiftUI
 import CoreLocation
 
 enum RouteBorough: String, CaseIterable, Identifiable {
-    case bronx = "Bx", brooklyn = "B", manhattan = "M", queens = "Q", statenIsland = "SI", express = "Exp"
+    // In the order the pills show
+    case brooklyn = "B", queens = "Q", manhattan = "M", bronx = "Bx", statenIsland = "SI", express = "Exp"
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
-        case .bronx: return "Bronx"
+        case .bronx: return "The Bronx"
         case .brooklyn: return "Brooklyn"
         case .manhattan: return "Manhattan"
         case .queens: return "Queens"
@@ -109,7 +110,7 @@ struct RoutesView: View {
         }
 
         if visible.isEmpty && !all.isEmpty {
-            Text("No \(borough == .express ? "express" : borough.name) routes run in the next hour.")
+            Text("No \(borough == .express ? "express" : borough == .bronx ? "Bronx" : borough.name) routes run in the next hour.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .padding(.top, 8)
