@@ -1,0 +1,77 @@
+{
+  "app": "Now Departing: NYC Bus",
+  "size": [1320, 2868],
+  "accent": "#4D8BFF",
+  "screens": [
+    {
+      "id": "01-widgets",
+      "layout": "phone-bleed",
+      "eyebrow": "01 · Widgets",
+      "headline": "Know when your bus is coming.",
+      "sub": "Right on your Home Screen.",
+      "captures": ["01-widgets"],
+      "alt": ["iPhone Home Screen with the Now Departing: NYC Bus medium and small widgets"],
+      "standin": true
+    },
+    {
+      "id": "02-nearby",
+      "layout": "phone",
+      "eyebrow": "02 · Nearby",
+      "headline": "Every bus at the stops around you.",
+      "sub": "On your side of the street.",
+      "captures": ["02-nearby"],
+      "alt": ["Nearby tab listing the next buses at the stops around 1 Av and E 14 St"],
+      "standin": true
+    },
+    {
+      "id": "03-countdown",
+      "layout": "phone",
+      "eyebrow": "03 · Countdown",
+      "headline": "One bus.\nOne number.",
+      "sub": "That's it.",
+      "captures": ["03-countdown"],
+      "alt": ["Countdown for the uptown M15 at 1 Av and E 14 St with one large number"],
+      "standin": true
+    },
+    {
+      "id": "04-riding",
+      "layout": "phone",
+      "eyebrow": "04 · I'm on this bus",
+      "headline": "Know when\nyour stop is next.",
+      "sub": "On the Lock Screen.",
+      "captures": ["04-riding"],
+      "alt": ["Lock Screen Live Activity counting the stops to the rider's destination"],
+      "standin": true
+    },
+    {
+      "id": "05-routes",
+      "layout": "phone",
+      "eyebrow": "05 · Routes",
+      "headline": "Every route.\nEvery stop.",
+      "sub": "",
+      "captures": ["05-routes"],
+      "alt": ["Routes tab with every Manhattan bus route by service type"],
+      "standin": true
+    },
+    {
+      "id": "06-watch",
+      "layout": "watch-pair",
+      "eyebrow": "06 · Apple Watch",
+      "headline": "Glance at your wrist.",
+      "sub": "",
+      "captures": ["06-watch-countdown", "06-watch-list"],
+      "alt": ["Apple Watch countdown for a favorite bus", "Apple Watch list of favorite buses"],
+      "standin": true
+    },
+    {
+      "id": "07-free",
+      "layout": "phone",
+      "eyebrow": "07 · Free",
+      "headline": "No ads.\nNo accounts.\nNo tracking.",
+      "sub": "Made by one person.",
+      "captures": ["07-free"],
+      "alt": ["Favorites tab with saved buses and their next times"],
+      "standin": true
+    }
+  ]
+}
