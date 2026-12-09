@@ -48,6 +48,9 @@ private struct FavoriteMenu: ViewModifier {
         let isFavorite = favorites.contains(stopCode: stopCode, routeID: routeID, direction: direction)
         content.contextMenu {
             Button {
+                let adding = !isFavorite
+                if adding { Haptics.add() } else { Haptics.remove() }
+                defer { if adding { ReviewMoments.favoriteSaved() } }
                 favorites.toggle(FavoriteBus(
                     stopCode: stopCode,
                     routeID: routeID,

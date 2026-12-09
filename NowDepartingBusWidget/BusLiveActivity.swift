@@ -74,6 +74,8 @@ private struct Bar: View {
             }
         }
         .frame(height: 6)
+        // The stops and minutes say the same in words
+        .accessibilityHidden(true)
     }
 }
 
@@ -123,6 +125,7 @@ private struct EndButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("End")
+        .accessibilityHint("Ends this Live Activity")
     }
 }
 

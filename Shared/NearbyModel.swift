@@ -26,12 +26,22 @@ final class NearbyModel: ObservableObject {
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var isRefreshing = false
 
+    /// Every stop tried and none answered: no connection, or Bus Time is down
+    var isOffline: Bool {
+        !entries.isEmpty && entries.allSatisfy { $0.loaded && $0.failed }
+    }
+
     /// About five minutes on foot, by the same estimate WalkTime uses
     static let walkRadius: Double = 5 * 60 * 1.4 / 1.3
     /// Show at least this many stops, reaching farther when few are close
     static let minimumStops = 3
     static let maximumStops = 10
+    /// The watch asks less often: its radio costs more battery than a phone's
+    #if os(watchOS)
+    static let refreshInterval: TimeInterval = 30
+    #else
     static let refreshInterval: TimeInterval = 20
+    #endif
 
     private var origin: CLLocation?
     private let index: StopIndex
@@ -67,6 +77,7 @@ final class NearbyModel: ObservableObject {
         defer { isRefreshing = false }
         let codes = entries.map(\.stop.code)
         let service = self.service
+        var answered = 0
         await withTaskGroup(of: (String, StopArrivals?).self) { group in
             for code in codes {
                 group.addTask {
@@ -74,8 +85,11 @@ final class NearbyModel: ObservableObject {
                 }
             }
             for await (code, result) in group {
+                // A refresh cut short (the page went away) failed nothing: leave the stops as they were
+                if Task.isCancelled { return }
                 guard let i = entries.firstIndex(where: { $0.stop.code == code }) else { continue }
                 if let result {
+                    answered += 1
                     entries[i].groups = ArrivalGroup.group(result.arrivals, at: code)
                     entries[i].alerts = result.alerts
                     entries[i].failed = false
@@ -85,10 +99,11 @@ final class NearbyModel: ObservableObject {
                 entries[i].loaded = true
             }
         }
-        lastUpdated = Date()
+        // "Updated" only when something was: offline, the age of the times on screen keeps growing
+        if !Task.isCancelled, answered > 0 { lastUpdated = Date() }
     }
 
-    /// Refreshes every 20 seconds until the task is cancelled (the view goes away)
+    /// Refreshes every `refreshInterval` until the task is cancelled (the view goes away)
     func keepRefreshing() async {
         while !Task.isCancelled {
             await refresh()

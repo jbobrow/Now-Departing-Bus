@@ -268,14 +268,29 @@ struct WidgetRouteTile: View {
         .padding(.horizontal, fontSize * 0.45)
         .frame(minWidth: height * 1.55, minHeight: height, maxHeight: height)
 
-        if renderingMode == .fullColor {
-            label
-                .foregroundStyle(.white)
-                .background(style.color, in: RoundedRectangle(cornerRadius: height * 0.26, style: .continuous))
-        } else {
-            label
-                .overlay(RoundedRectangle(cornerRadius: height * 0.26, style: .continuous).strokeBorder(lineWidth: 1.5))
-                .widgetAccentable()
+        Group {
+            if renderingMode == .fullColor {
+                label
+                    .foregroundStyle(.white)
+                    .background(style.color, in: RoundedRectangle(cornerRadius: height * 0.26, style: .continuous))
+            } else {
+                label
+                    .overlay(RoundedRectangle(cornerRadius: height * 0.26, style: .continuous).strokeBorder(lineWidth: 1.5))
+                    .widgetAccentable()
+            }
+        }
+        // "M15 Select Bus Service", not "M15 plus"
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenName)
+    }
+
+    private var spokenName: String {
+        let short = BusRoute.shortName(for: routeID)
+        switch style.tag {
+        case "+": return "\(short) Select Bus Service"
+        case "L": return "\(short) Limited"
+        case "R": return "\(short) Rush"
+        default: return short
         }
     }
 }

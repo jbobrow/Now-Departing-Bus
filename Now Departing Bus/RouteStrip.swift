@@ -21,9 +21,11 @@ struct RouteStrip: View {
     @ObservedObject private var index = StopIndex.shared
     /// Folded every time the page opens
     @State private var expanded = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     static let stopsShown = 6
-    private let rowHeight: CGFloat = 30
+    /// Grows with the text size, so stop names aren't cut off top and bottom
+    @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 30
     private let lineX: CGFloat = 26
 
     private struct Marker: Identifiable {
@@ -84,7 +86,7 @@ struct RouteStrip: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .onTapGesture { withAnimation(.snappy) { expanded = false } }
+            .onTapGesture { withMotion { expanded = false } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilitySummary(hereRow: hereRow))
             .accessibilityHint("Hides the stops")
@@ -97,17 +99,18 @@ struct RouteStrip: View {
     private func folded(hereRow: Int) -> some View {
         let next = arrivals.first(where: { $0.expected != nil && $0.stopsAway != nil })
         return Button {
-            withAnimation(.snappy) { expanded = true }
+            withMotion { expanded = true }
         } label: {
             HStack(spacing: 10) {
                 RouteBadgeMini(routeID: route.id, style: style)
                 Text(foldedText(next))
                     .font(.subheadline)
                     .foregroundStyle(Color(white: 0.75))
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 Spacer(minLength: 8)
                 HStack(spacing: 4) {
-                    Text("Stops")
+                    // With large text the chevron alone, so the sentence has the room
+                    if !typeSize.isAccessibilitySize { Text("Stops") }
                     Image(systemName: "chevron.down")
                 }
                 .font(.caption.weight(.semibold))
@@ -143,6 +146,7 @@ struct RouteStrip: View {
                 .font(.subheadline.weight(isHere ? .bold : .regular))
                 .foregroundStyle(isHere ? Color.white : Color(white: isPast ? 0.38 : 0.62))
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .contentTransition(.opacity)
         }
         .frame(height: rowHeight)
@@ -186,6 +190,12 @@ struct RouteBadgeMini: View {
     let style: RouteStyle
 
     var body: some View {
+        tile
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(RouteBadge.spokenName(routeID, style: style))
+    }
+
+    private var tile: some View {
         Text(BusRoute.shortName(for: routeID))
             .font(.system(size: 9, weight: .heavy))
             .lineLimit(1)

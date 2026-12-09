@@ -271,6 +271,7 @@ final class RideTracker: NSObject, ObservableObject {
         if ride.stopsLeft == 0 {
             let last = state(for: ride, phase: .arrived)
             end(finalState: last)
+            Task { @MainActor in ReviewMoments.rideCompleted() }
             return
         }
         if ride.stopsLeft == 1 && !ride.notified {
