@@ -26,6 +26,11 @@ final class NearbyModel: ObservableObject {
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var isRefreshing = false
 
+    /// Every stop tried and none answered: no connection, or Bus Time is down
+    var isOffline: Bool {
+        !entries.isEmpty && entries.allSatisfy { $0.loaded && $0.failed }
+    }
+
     /// About five minutes on foot, by the same estimate WalkTime uses
     static let walkRadius: Double = 5 * 60 * 1.4 / 1.3
     /// Show at least this many stops, reaching farther when few are close
@@ -72,6 +77,7 @@ final class NearbyModel: ObservableObject {
         defer { isRefreshing = false }
         let codes = entries.map(\.stop.code)
         let service = self.service
+        var answered = 0
         await withTaskGroup(of: (String, StopArrivals?).self) { group in
             for code in codes {
                 group.addTask {
@@ -83,6 +89,7 @@ final class NearbyModel: ObservableObject {
                 if Task.isCancelled { return }
                 guard let i = entries.firstIndex(where: { $0.stop.code == code }) else { continue }
                 if let result {
+                    answered += 1
                     entries[i].groups = ArrivalGroup.group(result.arrivals, at: code)
                     entries[i].alerts = result.alerts
                     entries[i].failed = false
@@ -92,7 +99,8 @@ final class NearbyModel: ObservableObject {
                 entries[i].loaded = true
             }
         }
-        if !Task.isCancelled { lastUpdated = Date() }
+        // "Updated" only when something was: offline, the age of the times on screen keeps growing
+        if !Task.isCancelled, answered > 0 { lastUpdated = Date() }
     }
 
     /// Refreshes every `refreshInterval` until the task is cancelled (the view goes away)

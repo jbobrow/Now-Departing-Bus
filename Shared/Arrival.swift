@@ -174,6 +174,16 @@ enum ArrivalDisplay: Equatable {
         }
     }
 
+    /// For VoiceOver: "4 minutes", not "4 min"
+    var spokenText: String {
+        switch self {
+        case .now: return "Now"
+        case .minutes(let m): return m == 1 ? "1 minute" : "\(m) minutes"
+        case .scheduled(let d): return "Scheduled for \(ArrivalDisplay.clock.string(from: d))"
+        case .unknown: return "No time yet"
+        }
+    }
+
     var isScheduled: Bool {
         if case .scheduled = self { return true }
         return false

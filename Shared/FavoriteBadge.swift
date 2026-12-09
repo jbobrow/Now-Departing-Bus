@@ -87,12 +87,27 @@ private struct OutlinedSymbol: View {
 extension View {
     /// A pink heart on the top right corner when `favorite` is true
     func favoriteBadge(_ favorite: Bool, outlineColor: Color = .black, size: CGFloat = 13) -> some View {
-        overlay(alignment: .topTrailing) {
-            if favorite {
-                OutlinedSymbolBadge(size: size, outlineColor: outlineColor)
-                    .offset(x: size * 0.4, y: -size * 0.4)
-                    .transition(.scale.combined(with: .opacity))
+        modifier(FavoriteBadgeModifier(favorite: favorite, outlineColor: outlineColor, size: size))
+    }
+}
+
+private struct FavoriteBadgeModifier: ViewModifier {
+    let favorite: Bool
+    let outlineColor: Color
+    let size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .topTrailing) {
+                if favorite {
+                    OutlinedSymbolBadge(size: size, outlineColor: outlineColor)
+                        .offset(x: size * 0.4, y: -size * 0.4)
+                        // It pops in; with Reduce Motion it fades in
+                        .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
+                }
             }
-        }
+            // The heart itself is decoration: say it in words
+            .accessibilityValue(favorite ? "Favorite" : "")
     }
 }
