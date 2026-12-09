@@ -43,6 +43,12 @@ enum AppIconStandIn {
     }()
 }
 
+/// Where feedback goes: an address just for this app, so it's easy to sort
+enum Feedback {
+    static let address = "jbobrow+nycbus@gmail.com"
+    static let mail = URL(string: "mailto:\(address)?subject=Now%20Departing%20Bus%20feedback")!
+}
+
 /// The About page as it opens from Routes: the shared page with this app's rows
 struct BusAboutPage: View {
     /// Close the sheet, then show the walkthrough or What's New over the app
@@ -59,6 +65,7 @@ struct BusAboutPage: View {
                 }
             }
             AboutLink(title: "\(SiblingApp.name) for the subway", systemImage: "tram.fill", url: SiblingApp.appStore)
+            AboutLink(title: "Send feedback", systemImage: "envelope", url: Feedback.mail)
         }
     }
 }
