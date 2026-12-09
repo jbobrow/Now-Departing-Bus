@@ -2,9 +2,9 @@
 //  RouteStrip.swift
 //  Now Departing Bus
 //
-//  The stops before yours, with the next buses drawn where they are: three
-//  to start, so the buttons below are on screen when it opens, and six with
-//  a tap (remembered).
+//  The stops before yours, with the next buses drawn where they are. It
+//  starts folded into one row (where the next bus is), so the buttons below
+//  are on screen when the page opens; a tap opens the six stops (remembered).
 //  A bus "N stops away" is past the stop N before yours, on its way to the
 //  next one.
 //
@@ -21,9 +21,7 @@ struct RouteStrip: View {
     @ObservedObject private var index = StopIndex.shared
     @AppStorage("routeStripExpanded") private var expanded = false
 
-    static let stopsCollapsed = 3
-    static let stopsExpanded = 6
-    private var stopsShown: Int { expanded ? Self.stopsExpanded : Self.stopsCollapsed }
+    static let stopsShown = 6
     private let rowHeight: CGFloat = 30
     private let lineX: CGFloat = 26
 
@@ -36,13 +34,16 @@ struct RouteStrip: View {
     var body: some View {
         if let direction = route.direction(serving: stopCode, preferring: direction),
            let here = direction.stops.firstIndex(of: stopCode) {
-            let start = max(0, here - stopsShown)
+            let start = max(0, here - Self.stopsShown)
             let codes = Array(direction.stops[start...min(here + 1, direction.stops.count - 1)])
             let hereRow = here - start
             let markers = markers(hereRow: hereRow)
             // With no bus on the strip, say how far back the next one is
             let beyond = markers.isEmpty ? arrivals.first(where: { ($0.stopsAway ?? 0) > hereRow && $0.expected != nil }) : nil
 
+            if !expanded {
+                folded(hereRow: here - start)
+            } else {
             VStack(alignment: .leading, spacing: 8) {
                 if let beyond {
                     Text(beyondText(beyond))
@@ -72,27 +73,70 @@ struct RouteStrip: View {
                 .frame(height: rowHeight * CGFloat(codes.count))
                 .clipped()
 
-                if here > Self.stopsCollapsed {
-                    HStack(spacing: 6) {
-                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        Text(expanded ? "Fewer stops" : "More stops")
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color(white: 0.5))
-                    .padding(.leading, lineX + 18)
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.up")
+                    Text("Hide stops")
                 }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color(white: 0.5))
+                .padding(.leading, lineX + 18)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .onTapGesture {
-                guard here > Self.stopsCollapsed else { return }
-                withAnimation(.snappy) { expanded.toggle() }
-            }
+            .onTapGesture { withAnimation(.snappy) { expanded = false } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilitySummary(hereRow: hereRow))
-            .accessibilityHint(here > Self.stopsCollapsed ? (expanded ? "Shows fewer stops" : "Shows more stops") : "")
-            .accessibilityAddTraits(here > Self.stopsCollapsed ? .isButton : [])
+            .accessibilityHint("Hides the stops")
+            .accessibilityAddTraits(.isButton)
+            }
         }
+    }
+
+    /// One row: where the next bus is, and a way to see the stops
+    private func folded(hereRow: Int) -> some View {
+        let next = arrivals.first(where: { $0.expected != nil && $0.stopsAway != nil })
+        return Button {
+            withAnimation(.snappy) { expanded = true }
+        } label: {
+            HStack(spacing: 10) {
+                RouteBadgeMini(routeID: route.id, style: style)
+                Text(foldedText(next))
+                    .font(.subheadline)
+                    .foregroundStyle(Color(white: 0.75))
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                HStack(spacing: 4) {
+                    Text("Stops")
+                    Image(systemName: "chevron.down")
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color(white: 0.5))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(Color(white: 0.085), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(foldedText(next))
+        .accessibilityHint("Shows the stops before yours")
+    }
+
+    private func foldedText(_ next: Arrival?) -> String {
+        guard let next, let away = next.stopsAway else { return "No live bus position yet" }
+        if away == 0 || next.isApproachingOrAtStop { return "Next bus is at your stop" }
+        if let name = Self.stopName(back: away, from: route, stopCode: stopCode, direction: direction, index: index) {
+            return away == 1 ? "Next bus 1 stop back, after \(name)" : "Next bus \(away) stops back, after \(name)"
+        }
+        return away == 1 ? "Next bus 1 stop back" : "Next bus \(away) stops back"
+    }
+
+    /// The stop a bus `back` stops away has just passed
+    private static func stopName(back: Int, from route: BusRoute, stopCode: String, direction: Int?, index: StopIndex) -> String? {
+        guard let dir = route.direction(serving: stopCode, preferring: direction),
+              let here = dir.stops.firstIndex(of: stopCode), here - back >= 0,
+              let stop = index.stop(dir.stops[here - back]) else { return nil }
+        if let mine = index.stop(stopCode), mine.street == stop.street { return stop.crossStreet }
+        return stop.name
     }
 
     private func stopRow(code: String, isHere: Bool, isPast: Bool) -> some View {
