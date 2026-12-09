@@ -124,19 +124,7 @@ struct RouteStrip: View {
     private func foldedText(_ next: Arrival?) -> String {
         guard let next, let away = next.stopsAway else { return "No live bus position yet" }
         if away == 0 || next.isApproachingOrAtStop { return "Next bus is at your stop" }
-        if let name = Self.stopName(back: away, from: route, stopCode: stopCode, direction: direction, index: index) {
-            return away == 1 ? "Next bus 1 stop back, after \(name)" : "Next bus \(away) stops back, after \(name)"
-        }
-        return away == 1 ? "Next bus 1 stop back" : "Next bus \(away) stops back"
-    }
-
-    /// The stop a bus `back` stops away has just passed
-    private static func stopName(back: Int, from route: BusRoute, stopCode: String, direction: Int?, index: StopIndex) -> String? {
-        guard let dir = route.direction(serving: stopCode, preferring: direction),
-              let here = dir.stops.firstIndex(of: stopCode), here - back >= 0,
-              let stop = index.stop(dir.stops[here - back]) else { return nil }
-        if let mine = index.stop(stopCode), mine.street == stop.street { return stop.crossStreet }
-        return stop.name
+        return away == 1 ? "Next bus 1 stop away" : "Next bus \(away) stops away"
     }
 
     private func stopRow(code: String, isHere: Bool, isPast: Bool) -> some View {
