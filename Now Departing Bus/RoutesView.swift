@@ -171,14 +171,16 @@ struct BoroughPills: View {
                 }
                 .offset(x: nudge)
             }
-            .contentMargins(.horizontal, 16, for: .scrollContent)
+            // The margins are as wide as the fades, so the first and last pills come to rest clear of them
+            .contentMargins(.leading, 16, for: .scrollContent)
+            .contentMargins(.trailing, 32, for: .scrollContent)
             .mask {
                 HStack(spacing: 0) {
                     LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
                         .frame(width: 12)
                     Color.black
                     LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: 32)
+                        .frame(width: 28)
                 }
             }
             .onAppear {
