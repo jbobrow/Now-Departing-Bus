@@ -29,9 +29,10 @@
   /* ---------- Black top ---------- */
 
   .top { display: flex; justify-content: center; padding: 4.5rem 1rem 0; }
-  .hero { width: 100%; max-width: 1320px; display: flex; align-items: flex-end; justify-content: space-between; gap: 2.5rem; }
-  .copy { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 2rem; padding-bottom: 6rem; }
-  .title { font-size: min(6rem, 6.6vw); white-space: nowrap; line-height: .95; font-weight: bold; letter-spacing: -.125rem; }
+  /* As on nowdeparting.app: the copy on the left, a 560 x 800 stage on the right with the phone and the stop */
+  .hero { width: 100%; max-width: 1120px; display: flex; align-items: center; justify-content: space-between; gap: 3rem; }
+  .copy { flex: 1 1 420px; display: flex; flex-direction: column; gap: 2rem; }
+  .title { font-size: 6rem; line-height: .95; font-weight: bold; letter-spacing: -.125rem; white-space: nowrap; }
   .title .kern-rt { letter-spacing: .02em; }
   /* Bus rides as a superscript: its top meets Departing's cap height, tucked in close to the g */
   .title .bus {
@@ -51,37 +52,44 @@
   a.download:hover { transform: scale(1.04); }
   a.download:active { transform: scale(.97); }
 
-  /* The stop: its sign, its countdown, and a pole standing where the black meets the light */
-  .stop { position: relative; width: 270px; flex-shrink: 0; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
-  .stop:focus-visible { outline: 2px solid var(--accent); outline-offset: 10px; border-radius: 14px; }
-  .sign { background: #fff; color: #1c1c1e; border-radius: 12px; overflow: hidden; }
-  .band {
-    background: var(--accent); color: #fff; padding: 11px 15px 10px; display: flex; align-items: center; gap: 10px;
-    font-weight: bold; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; transition: background .4s;
+  .stage { position: relative; width: 560px; height: 800px; flex-shrink: 0; }
+
+  /* The stop, after a real New York one: the disc, NO STANDING, route plates beside the pole and where
+     they go, and a Bus Time countdown. Its pole stands where the black meets the light. */
+  .stop {
+    position: absolute; right: -78px; top: 232px; bottom: 0; width: 270px; cursor: pointer; user-select: none;
+    -webkit-tap-highlight-color: transparent; transform-origin: 50% 100%;
   }
-  .routes { display: flex; flex-wrap: wrap; gap: 7px; padding: 15px 15px 10px; min-height: 108px; align-content: flex-start; }
-  .tile {
-    display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 10px; border-radius: 9px;
-    background: var(--accent); color: #fff; font-weight: bold; font-size: 19px; letter-spacing: -.02em; transition: background .4s;
+  .stop:focus-visible { outline: 2px solid #fff; outline-offset: 8px; border-radius: 14px; }
+  .stop .pole {
+    position: absolute; top: 150px; bottom: 0; left: 98px; width: 16px;
+    background: linear-gradient(90deg, #22412d, #4f7f5c 40%, #3a6447 65%, #1d3626);
   }
-  .tile b { background: #fff; color: var(--accent); font-size: 13px; line-height: 1; padding: 2px 4px; border-radius: 3px; transition: color .4s; }
-  .where { padding: 0 15px 13px; font-size: 13px; color: #6e6e73; }
+  .stop .cap { position: absolute; top: 148px; left: 95px; width: 22px; height: 20px; border-radius: 9px 9px 3px 3px; background: linear-gradient(90deg, #b8423b, #ec7a6d 45%, #c9534a); z-index: 1; }
+  .stop .disc { position: absolute; top: 0; left: 31px; width: 150px; height: 158px; z-index: 2; }
+  .blade {
+    position: absolute; top: 166px; left: 0; right: 0; z-index: 1;
+    transform: perspective(1100px) rotateY(-14deg); transform-origin: 106px 0;
+  }
+  .plates { display: grid; grid-template-columns: 94px 148px; column-gap: 18px; row-gap: 2px; }
+  .plate {
+    height: 38px; background: var(--c); color: #fff; display: flex; align-items: center;
+    font-weight: bold; transition: background .4s; box-shadow: inset 0 -1px rgba(0,0,0,.18);
+  }
+  .plate.route { justify-content: center; gap: 3px; font-size: 25px; letter-spacing: -.03em; }
+  .plate.route small { font-size: 9px; letter-spacing: .04em; writing-mode: vertical-rl; transform: rotate(180deg); }
+  .plate.route b { background: #fff; color: var(--c); font-size: 13px; line-height: 1; padding: 2px 3px; border-radius: 2px; margin-left: 1px; }
+  .plate.dest { padding: 0 9px; font-size: 14px; line-height: 1.1; letter-spacing: -.01em; }
+  .plate.where { grid-column: 2; height: 46px; background: #f4f3ee; color: #111; border-top: 4px solid #111; font-size: 14px; }
   .led {
-    margin: 10px 10px 0; background: #0b0b0c; box-shadow: inset 0 0 0 1px #2a2a2d; border-radius: 9px; padding: 10px 13px;
-    font: 15px/1 "Silkscreen", ui-monospace, Menlo, monospace; color: #FFB000; display: flex; justify-content: space-between; gap: 10px;
+    margin: 12px 0 0 26px; width: 216px; background: #0b0b0c; box-shadow: inset 0 0 0 1px #2a2a2d; border-radius: 8px; padding: 9px 12px;
+    font: 14px/1 "Silkscreen", ui-monospace, Menlo, monospace; color: #FFB000; display: flex; justify-content: space-between; gap: 10px;
     white-space: nowrap; overflow: hidden;
   }
-  /* One pole, 20px wide, runs from the top of the sign down to the ground: the sign and the LED are mounted on it */
-  .pole { width: 20px; height: 190px; margin: 0 auto; }
-  .stop::before {
-    content: ""; position: absolute; top: 12px; bottom: 0; left: 50%; width: 20px; transform: translateX(-50%);
-    background: linear-gradient(90deg, #4a4e55, #c4c8ce 45%, #8a8f96 70%, #4a4e55);
-  }
-  .sign, .led { position: relative; z-index: 1; }
 
   /* ---------- Light bottom half ---------- */
 
-  .light { background: #F4F2EC; color: #1c1c1e; padding: 3rem 1rem 2.5rem; display: flex; flex-direction: column; align-items: center; }
+  .light { background: #F4F2EC; color: #1c1c1e; padding: 5rem 1rem 2.5rem; display: flex; flex-direction: column; align-items: center; }
   .hint { font-size: 13px; color: #8e8e93; margin-bottom: 3.5rem; text-align: center; }
 
   .features { width: 100%; max-width: 1120px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
@@ -106,20 +114,22 @@
   .by-jon:hover { color: #1c1c1e; }
   .by-jon svg { display: block; width: 150px; height: auto; }
 
+  /* Stacked and centered, as on nowdeparting.app (a little sooner, since the stop stands further out) */
+  @media (max-width: 1200px) {
+    .hero { flex-direction: column; align-items: center; text-align: center; }
+    .copy { flex: none; align-items: center; }
+    .download { align-self: center; }
+  }
   @media (max-width: 1080px) {
     .features { max-width: 640px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  @media (max-width: 1240px) and (min-width: 1001px) { .title { font-size: 5.4vw; } }
-  /* Copy, then the phone, then the stop standing on the ground */
-  @media (max-width: 1000px) {
-    .hero { flex-direction: column; align-items: center; gap: 2.5rem; }
-    .copy { padding-bottom: 0; align-self: stretch; min-width: 0; max-width: 560px; margin: 0 auto; }
-  }
-  @media (max-width: 760px) {
-    .top { padding-top: 3rem; }
+  @media (max-width: 640px) {
+    .top { padding-top: 2.5rem; }
+    .light { padding-top: 3rem; }
     .title { font-size: 3.4rem; letter-spacing: -.06rem; }
-    .tagline { font-size: 1.5rem; }
-    .pole { height: 120px; }
+    .tagline { font-size: 1.3rem; }
+    .stage { width: 340px; height: 620px; }
+    .stop { transform: scale(.66); transform-origin: 100% 100%; right: -32px; top: auto; height: 560px; }
   }
   @media (max-width: 560px) {
     .features { max-width: 300px; grid-template-columns: 1fr; }
@@ -142,20 +152,34 @@
         </a>
       </div>
 
-      <!-- The app itself, on a loop (demo.js): beside the copy, as on nowdeparting.app -->
-      <section class="demo" id="demo" aria-label="The app: Nearby, a countdown, Wait for bus, I'm on this bus, Routes and Favorites"></section>
-
-      <div class="stop" id="stop" tabindex="0" role="button" aria-label="A bus stop sign. Tap to see another kind of stop.">
-        <div class="sign">
-          <div class="band">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M6 3h12a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.7V20a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2.3A2 2 0 0 1 3 16V6a3 3 0 0 1 3-3Zm0 3v5h12V6H6Zm1.5 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/></svg>
-            <span id="kind"></span>
+      <div class="stage">
+        <div class="stop" id="stop" tabindex="0" role="button" aria-label="A bus stop sign. Tap to see another kind of stop.">
+          <div class="pole"></div><div class="cap"></div>
+          <svg class="disc" viewBox="0 0 200 210" aria-hidden="true">
+            <circle cx="100" cy="100" r="96" fill="#1f5fcf" stroke="#4aa38e" stroke-width="7"/>
+            <path d="M14 140 Q100 128 186 140 A96 96 0 0 1 14 140Z" fill="#e2474a" stroke="#e2474a" stroke-width="7" stroke-linejoin="round"/>
+            <path id="nsArc" d="M38 160 Q100 192 162 160" fill="none"/>
+            <text font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="bold" font-size="17" fill="#fff" letter-spacing=".5" text-anchor="middle"><textPath href="#nsArc" startOffset="50%">NO STANDING</textPath></text>
+            <g fill="#fff">
+              <rect x="76" y="30" width="50" height="58" rx="9"/>
+              <rect x="80" y="90" width="8" height="8" rx="1.5"/><rect x="114" y="90" width="8" height="8" rx="1.5"/>
+            </g>
+            <rect x="80.5" y="38" width="41" height="24" rx="3" fill="#1f5fcf"/>
+            <rect x="85" y="33" width="32" height="2.6" rx="1.3" fill="#1f5fcf"/>
+            <circle cx="84" cy="76" r="3.6" fill="#1f5fcf"/><circle cx="118" cy="76" r="3.6" fill="#1f5fcf"/>
+            <path d="M74 112h48" stroke="#fff" stroke-width="4"/><path d="M120 105.5l11 6.5-11 6.5z" fill="#fff"/>
+            <g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="49" cy="80" r="8"/><path d="M50 63v11h9l3.5 9"/>
+            </g>
+            <circle cx="50" cy="58" r="3" fill="#fff"/>
+          </svg>
+          <div class="blade">
+            <div class="plates" id="plates"></div>
+            <div class="led" aria-live="polite"><span id="next"></span><span id="mins"></span></div>
           </div>
-          <div class="routes" id="routes"></div>
-          <div class="where" id="where"></div>
         </div>
-        <div class="led" aria-live="polite"><span id="next"></span><span id="mins"></span></div>
-        <div class="pole"></div>
+        <!-- The app itself, on a loop (demo.js), at the size nowdeparting.app shows its phone -->
+        <section class="demo" id="demo" aria-label="The app: Nearby, a countdown, Wait for bus, I'm on this bus, Routes and Favorites"></section>
       </div>
     </div>
   </div>
@@ -195,17 +219,18 @@
 
 <script>
   // New York's kinds of bus stop: each with its sign colour, real routes of that kind, and a bus on its way
+  // New York's kinds of bus stop: each with its colour, real routes of that kind and where they go, and a bus on its way
   const stops = [
-    { kind: "Local", band: "Bus stop", color: "--local", where: "1 Av / E 14 St",
-      routes: [["M15"], ["M14A", "+"], ["M14D", "+"]], next: "M15 E HARLEM" },
-    { kind: "Select", band: "Select Bus Service", color: "--sbs", where: "Tap or pay at the pole before you board",
-      routes: [["M15", "+"], ["Bx12", "+"], ["B44", "+"], ["Q44", "+"]], next: "M15+ S FERRY" },
-    { kind: "Limited", band: "Limited stop", color: "--limited", where: "Fewer stops, same street",
-      routes: [["M98", "L"], ["B103", "L"], ["Q113", "L"]], next: "M98 WASH HTS" },
-    { kind: "Express", band: "Express", color: "--express", where: "One seat to Manhattan",
-      routes: [["QM2"], ["BxM1"], ["SIM1C"], ["X27"]], next: "QM2 MIDTOWN" },
-    { kind: "Rush", band: "Rush", color: "--rush", where: "Rush hours, fewer stops",
-      routes: [["Q114", "R"], ["Q111", "R"]], next: "Q114 FAR RKWY" },
+    { color: "--local", where: "1 Av & E 14 St", next: "M15 E HARLEM",
+      routes: [["M15", "", "East Harlem"], ["M101", "", "Washington Hts"], ["M103", "", "Harlem"]] },
+    { color: "--sbs", where: "Pay at the pole before you board", next: "M15+ S FERRY",
+      routes: [["M15", "+", "South Ferry"], ["M14A", "+", "Abingdon Sq"], ["M14D", "+", "Chelsea Piers"]] },
+    { color: "--limited", where: "Flatbush Av & Utica Av", next: "B41 DT BKLYN",
+      routes: [["B41", "LTD", "Downtown Brooklyn"], ["B103", "LTD", "Downtown Brooklyn"], ["Q113", "LTD", "Far Rockaway"]] },
+    { color: "--express", where: "Hylan Blvd & Richmond Av", next: "X17 MIDTOWN",
+      routes: [["X17", "", "Midtown"], ["SIM1C", "", "Midtown"], ["SIM4C", "", "Midtown"], ["SIM15", "", "Lower Manhattan"]] },
+    { color: "--rush", where: "Rush hours only", next: "Q114 FAR RKWY",
+      routes: [["Q114", "RUSH", "Far Rockaway"], ["Q111", "RUSH", "Jamaica"]] },
   ];
   const $ = id => document.getElementById(id);
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -215,9 +240,10 @@
     i = (n + stops.length) % stops.length;
     const s = stops[i];
     document.documentElement.style.setProperty("--accent", `var(${s.color})`);
-    $("kind").textContent = s.band;
-    $("where").textContent = s.where;
-    $("routes").innerHTML = s.routes.map(([r, tag]) => `<span class="tile">${r}${tag ? `<b>${tag}</b>` : ""}</span>`).join("");
+    const tag = t => t === "+" ? "<b>+</b>" : t ? `<small>${t}</small>` : "";
+    $("plates").innerHTML = s.routes.map(([r, t, to]) =>
+      `<span class="plate route" style="--c:var(${s.color})">${r}${tag(t)}</span><span class="plate dest" style="--c:var(${s.color})">${to}</span>`).join("")
+      + `<span class="plate dest where">${s.where}</span>`;
     $("next").textContent = s.next;
     mins = 3 + ((i * 3 + 2) % 7);
     $("mins").textContent = `${mins} MIN`;

@@ -71,7 +71,7 @@
 
   // ---------- The phone ----------
   root.innerHTML = `
-    <div class="demo-fit"><div class="iphone" aria-hidden="true">
+    <div class="iphone" aria-hidden="true">
       <i class="btn a"></i><i class="btn v1"></i><i class="btn v2"></i><i class="btn p"></i>
       <div class="screen">
         <div class="status"><span class="time">9:41</span><span class="icons">${I.signal}${I.wifi}${I.battery}</span></div>
@@ -144,27 +144,17 @@
 
         <i class="finger" data-k="finger"></i>
       </div>
-    </div></div>`;
+    </div>`;
 
   const $ = {};
   root.querySelectorAll("[data-k]").forEach(el => { $[el.dataset.k] = el; });
   const screen = root.querySelector(".screen");
-  const fit = root.querySelector(".demo-fit");
-  const phone = root.querySelector(".iphone");
   const tabEl = name => root.querySelector(`[data-tab="${name}"]`);
   const chip = name => root.querySelector(`[data-b="${name}"]`);
 
-  // Actual size where it fits; smaller on a phone
+  // The stage sets the size; the finger works in the screen's own points
   let scale = 1;
-  function resize() {
-    // Actual size when the window has room for it; otherwise as big as fits the width and the height
-    scale = Math.max(.5, Math.min(1, root.clientWidth / 438, (innerHeight - 120) / 898));
-    phone.style.transform = `translateX(${6 * scale}px) scale(${scale})`;
-    fit.style.width = `${438 * scale}px`;
-    fit.style.height = `${898 * scale}px`;
-  }
-  addEventListener("resize", resize);
-  resize();
+  const measure = () => { scale = screen.getBoundingClientRect().width / 402 || 1; };
 
   // ---------- Clock: paused while the phone is off screen or the tab is hidden ----------
   let visible = false;
@@ -183,6 +173,7 @@
   const finger = $.finger;
   const at = (x, y) => { finger.style.left = `${x}px`; finger.style.top = `${y}px`; };
   function center(el) {
+    measure();
     const s = screen.getBoundingClientRect(), r = el.getBoundingClientRect();
     return [(r.left + r.width / 2 - s.left) / scale, (r.top + r.height / 2 - s.top) / scale];
   }
