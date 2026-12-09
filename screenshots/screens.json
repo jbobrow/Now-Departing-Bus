@@ -1,77 +1,163 @@
 {
   "app": "Now Departing: NYC Bus",
-  "size": [1320, 2868],
-  "accent": "#4D8BFF",
+  "size": [
+    1320,
+    2868
+  ],
+  "colors": {
+    "local": "#2F6FE4",
+    "select": "#0AA0E0",
+    "limited": "#E0312F",
+    "express": "#119A55",
+    "rush": "#F08A00"
+  },
   "screens": [
     {
-      "id": "01-widgets",
-      "layout": "phone-bleed",
-      "eyebrow": "01 · Widgets",
-      "headline": "Know when your bus is coming.",
-      "sub": "Right on your Home Screen.",
-      "captures": ["01-widgets"],
-      "alt": ["iPhone Home Screen with the Now Departing: NYC Bus medium and small widgets"],
-      "standin": true
+      "id": "01-coming",
+      "layout": "cards",
+      "color": "local",
+      "eyebrow": "NYC Bus · Free · No ads",
+      "headline": "Know when\nyour bus\nis coming.",
+      "cards": [
+        {
+          "capture": "03-countdown",
+          "crop": [
+            40,
+            330,
+            1240,
+            690
+          ],
+          "alt": "Countdown for the M15 at 1 Av and E 14 St: Now, at the stop"
+        },
+        {
+          "capture": "02-nearby",
+          "crop": [
+            40,
+            440,
+            1240,
+            1060
+          ],
+          "alt": "The next buses at the stops around 1 Av and E 14 St"
+        }
+      ]
     },
     {
-      "id": "02-nearby",
+      "id": "02-routes",
+      "layout": "cards",
+      "color": "rush",
+      "eyebrow": "Every stop · Live times",
+      "headline": "Every route.\nLive.",
+      "cards": [
+        {
+          "capture": "05-routes",
+          "crop": [
+            0,
+            690,
+            1320,
+            1890
+          ],
+          "alt": "Every Manhattan bus route by service type"
+        }
+      ]
+    },
+    {
+      "id": "03-glance",
+      "layout": "cards",
+      "color": "express",
+      "eyebrow": "Lock Screen · Apple Watch",
+      "headline": "Your bus,\nat a glance.",
+      "cards": [
+        {
+          "capture": "04-riding",
+          "crop": [
+            63,
+            2052,
+            1192,
+            370
+          ],
+          "alt": "Lock Screen Live Activity: 5 stops to 1 Av and E 42 St"
+        },
+        {
+          "row": [
+            {
+              "capture": "06-watch-countdown",
+              "crop": [
+                0,
+                0,
+                416,
+                472
+              ],
+              "alt": "Apple Watch countdown for the M14D"
+            },
+            {
+              "capture": "06-watch-list",
+              "crop": [
+                0,
+                0,
+                416,
+                472
+              ],
+              "alt": "Apple Watch list of favorite buses"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "04-nearby",
       "layout": "phone",
-      "eyebrow": "02 · Nearby",
+      "color": "select",
+      "eyebrow": "Nearby",
       "headline": "Every bus at the stops around you.",
       "sub": "On your side of the street.",
-      "captures": ["02-nearby"],
-      "alt": ["Nearby tab listing the next buses at the stops around 1 Av and E 14 St"],
-      "standin": false
+      "captures": [
+        "02-nearby"
+      ],
+      "alt": [
+        "Nearby tab listing the next buses at the stops around 1 Av and E 14 St"
+      ]
     },
     {
-      "id": "03-countdown",
+      "id": "05-countdown",
       "layout": "phone",
-      "eyebrow": "03 · Countdown",
+      "color": "limited",
+      "eyebrow": "Countdown",
       "headline": "One bus.\nOne number.",
       "sub": "That's it.",
-      "captures": ["03-countdown"],
-      "alt": ["Countdown for the uptown M15 at 1 Av and E 14 St with one large number"],
-      "standin": false
+      "captures": [
+        "03-countdown"
+      ],
+      "alt": [
+        "Countdown for the uptown M15 at 1 Av and E 14 St with one large number"
+      ]
     },
     {
-      "id": "04-riding",
+      "id": "06-riding",
       "layout": "phone",
-      "eyebrow": "04 · I'm on this bus",
+      "color": "local",
+      "eyebrow": "I'm on this bus",
       "headline": "Know when\nyour stop is next.",
       "sub": "On the Lock Screen.",
-      "captures": ["04-riding"],
-      "alt": ["Lock Screen Live Activity counting the stops to the rider's destination"],
-      "standin": false
-    },
-    {
-      "id": "05-routes",
-      "layout": "phone",
-      "eyebrow": "05 · Routes",
-      "headline": "Every route.\nEvery stop.",
-      "sub": "",
-      "captures": ["05-routes"],
-      "alt": ["Routes tab with every Manhattan bus route by service type"],
-      "standin": false
-    },
-    {
-      "id": "06-watch",
-      "layout": "watch-pair",
-      "eyebrow": "06 · Apple Watch",
-      "headline": "Glance at your wrist.",
-      "sub": "",
-      "captures": ["06-watch-countdown", "06-watch-list"],
-      "alt": ["Apple Watch countdown for a favorite bus", "Apple Watch list of favorite buses"],
-      "standin": false
+      "captures": [
+        "04-riding"
+      ],
+      "alt": [
+        "Lock Screen Live Activity counting the stops to the rider's destination"
+      ]
     },
     {
       "id": "07-free",
       "layout": "phone",
-      "eyebrow": "07 · Free",
+      "color": "express",
+      "eyebrow": "Free",
       "headline": "No ads.\nNo accounts.\nNo tracking.",
       "sub": "Made by one person.",
-      "captures": ["07-free"],
-      "alt": ["Favorites tab with saved buses and their next times"],
-      "standin": false
+      "captures": [
+        "07-free"
+      ],
+      "alt": [
+        "Favorites tab with saved buses and their next times"
+      ]
     }
   ]
 }

@@ -1,10 +1,12 @@
 # Now Departing: NYC Bus: App Store screenshots
 
-Seven iPhone screenshots for the App Store listing, rendered at 1320 × 2868 (the 6.9-inch slot) from real captures plus a headline. Same pipeline and look as the subway app's.
+Seven iPhone screenshots for the App Store listing, rendered at 1320 × 2868 (the 6.9-inch slot) from real captures plus a headline. Same pipeline as the subway app's, in the look of its newer colorful set: each screen sits on one of the bus route colors (`colors` in `screens.json`: local blue, Select Bus Service cyan, Limited red, Express green, Rush orange, from `Shared/RouteStyle.swift`).
+
+Screens 01 to 03 use the `cards` layout: crops of real captures (`crop` is `[x, y, w, h]` in capture pixels), stacked, with a `row` placing two side by side. 04 to 07 show the whole phone.
 
 ```
 python3 build.py                # render all seven into out/
-python3 build.py 03-countdown   # render one
+python3 build.py 05-countdown   # render one
 CHROME=/path/to/chrome python3 build.py
 ```
 
@@ -29,7 +31,7 @@ xcrun simctl io booted screenshot captures/02-nearby.png
 xcrun simctl status_bar booted clear
 ```
 
-Then set that screen's `"standin"` to `false` in `screens.json` and run `python3 build.py`.
+Then run `python3 build.py`. A screen can set `"standin": true` while its capture is a placeholder.
 
 ## Rules
 
