@@ -128,11 +128,12 @@ struct NearbyRow: View {
     var body: some View {
         HStack(spacing: 8) {
             RouteBadge(routeID: group.routeID, style: style)
+                .fixedSize()
                 .favoriteBadge(isFavorite, outlineColor: watchRowPlatter, size: 9)
             Text(group.headsign.isEmpty ? BusRoute.shortName(for: group.routeID) : "To \(group.headsign)")
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 13, weight: .medium))
                 .lineLimit(2)
-                .minimumScaleFactor(0.85)
+                .minimumScaleFactor(0.9)
             Spacer(minLength: 2)
             RowTime(arrival: WatchArrivals.upcoming(group.arrivals, at: Date()).first)
         }

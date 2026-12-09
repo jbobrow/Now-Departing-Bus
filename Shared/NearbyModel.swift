@@ -79,6 +79,8 @@ final class NearbyModel: ObservableObject {
                 }
             }
             for await (code, result) in group {
+                // A refresh cut short (the page went away) failed nothing: leave the stops as they were
+                if Task.isCancelled { return }
                 guard let i = entries.firstIndex(where: { $0.stop.code == code }) else { continue }
                 if let result {
                     entries[i].groups = ArrivalGroup.group(result.arrivals, at: code)
@@ -90,7 +92,7 @@ final class NearbyModel: ObservableObject {
                 entries[i].loaded = true
             }
         }
-        lastUpdated = Date()
+        if !Task.isCancelled { lastUpdated = Date() }
     }
 
     /// Refreshes every `refreshInterval` until the task is cancelled (the view goes away)

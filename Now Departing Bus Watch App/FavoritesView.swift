@@ -24,6 +24,8 @@ final class FavoriteTimesModel: ObservableObject {
                 group.addTask { (code, try? await BusTimeService.shared.arrivals(at: code, routes: routes)) }
             }
             for await (code, result) in group {
+                // Cut short because the page went away: nothing failed
+                if Task.isCancelled { return }
                 answered.insert(code)
                 // A failed refresh keeps what was there: those times still count down
                 guard let result else { continue }
@@ -71,26 +73,33 @@ struct FavoriteRow: View {
     let arrival: Arrival?
     let loading: Bool
 
+    /// The tile and the minutes on top, then the stop and destination across the
+    /// whole row: stop names are long, and cut short they don't tell stops apart.
     var body: some View {
-        HStack(spacing: 8) {
-            RouteBadge(routeID: favorite.routeID, style: RouteStyle.forRoute(favorite.routeID, type: favorite.routeType))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(favorite.stopName)
-                    .font(.system(size: 14, weight: .semibold))
-                    .lineLimit(1)
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                RouteBadge(routeID: favorite.routeID, style: RouteStyle.forRoute(favorite.routeID, type: favorite.routeType))
+                    .fixedSize()
+                Spacer(minLength: 4)
+                if loading && arrival == nil {
+                    ProgressView()
+                        .frame(width: 24, height: 24)
+                } else {
+                    RowTime(arrival: arrival, size: 22)
+                }
+            }
+            Text(favorite.stopName)
+                .font(.system(size: 15, weight: .semibold))
+                .lineLimit(2)
+            if !headsign.isEmpty {
                 Text(headsign)
-                    .font(.system(size: 12))
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-            }
-            Spacer(minLength: 2)
-            if loading && arrival == nil {
-                ProgressView()
-                    .frame(width: 22)
-            } else {
-                RowTime(arrival: arrival)
+                    .minimumScaleFactor(0.85)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
 

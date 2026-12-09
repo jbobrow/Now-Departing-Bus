@@ -20,6 +20,7 @@ final class CountdownModel: ObservableObject {
             arrivals = WatchArrivals.filter(result.arrivals, routeID: target.routeID, direction: target.direction)
             failed = false
         } catch {
+            if Task.isCancelled { return }
             // Times already on screen still count down; say so only when there are none
             failed = arrivals.isEmpty
         }
@@ -39,17 +40,17 @@ struct CountdownView: View {
         TimelineView(.periodic(from: .now, by: 5)) { context in
             let upcoming = WatchArrivals.upcoming(model.arrivals, at: context.date)
             ScrollView {
-                VStack(spacing: 2) {
+                VStack(spacing: 0) {
                     RouteBadge(routeID: target.routeID, style: style, size: .extraLarge)
                         .favoriteBadge(isFavorite, size: 13)
-                        .padding(.bottom, 6)
+                        .padding(.bottom, 2)
 
                     times(upcoming, now: context.date)
 
                     Text(stopName)
                         .font(.system(size: 16, weight: .semibold))
                         .multilineTextAlignment(.center)
-                        .padding(.top, 6)
+                        .padding(.top, 3)
                     if !headsign(upcoming).isEmpty {
                         Text("To \(headsign(upcoming))")
                             .font(.system(size: 13))
@@ -71,7 +72,7 @@ struct CountdownView: View {
         if let next = upcoming.first {
             let state = next.displayState(now: now)
             Text(state.text)
-                .font(.system(size: 34, weight: .heavy))
+                .font(.system(size: 32, weight: .heavy))
                 .monospacedDigit()
                 .foregroundStyle(state.isScheduled ? .secondary : .primary)
                 .contentTransition(.numericText())
