@@ -12,7 +12,7 @@ import SwiftUI
 extension AboutApp {
     @MainActor static let nowDepartingBus = AboutApp(
         name: "Now Departing Bus",
-        icon: AppIconStandIn.image,
+        icon: Image("AppIconImage"),
         description: "Real-time New York City bus departures for the stops around you and your favorite buses, "
             + "on iPhone, Apple Watch, widgets and the Lock Screen.",
         website: URL(string: "https://nycbus.jonbobrow.com/"),
@@ -27,22 +27,6 @@ extension AboutApp {
 enum SiblingApp {
     static let name = "Now Departing"
     static let appStore = URL(string: "https://apps.apple.com/app/id6740440448")!
-}
-
-/// The bus on the stop sign's blue, drawn once, until the app has its icon.
-/// TODO(Jon): swap for Image("AppIconImage") once the real icon is in the asset catalog.
-enum AppIconStandIn {
-    @MainActor static let image: Image = {
-        let renderer = ImageRenderer(content:
-            Image(systemName: "bus.fill")
-                .font(.system(size: 96, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 180, height: 180)
-                .background(Color(hex: 0x1C3F94))
-        )
-        renderer.scale = 3
-        return renderer.uiImage.map(Image.init(uiImage:)) ?? Image(systemName: "bus.fill")
-    }()
 }
 
 /// The About page as it opens from Routes: the shared page with this app's rows
