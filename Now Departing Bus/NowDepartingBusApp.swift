@@ -11,17 +11,21 @@ struct NowDepartingBusApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        // Before anything this launch saves, which would look like earlier use
+        Onboarding.skipForEarlierInstalls()
         // Set up on every launch, including one iOS makes in the background: picks up a
         // followed bus from before, turns off location a quit ride left behind, and shows ride alerts
         _ = BusActivityManager.shared
         _ = RideTracker.shared
         // Favorites follow to the watch app
         WatchSyncManager.shared.activate()
+        ReviewMoments.configure()
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .tracksReviewEligibility()
                 .environmentObject(locationManager)
                 .preferredColorScheme(.dark)
         }
@@ -39,6 +43,11 @@ struct ContentView: View {
     /// A widget's favorite, opened on the Favorites tab so Back returns to the list
     @State private var favoritesPath = NavigationPath()
     @ObservedObject private var index = StopIndex.shared
+    @AppStorage(Onboarding.completedKey) private var hasCompletedOnboarding = false
+    @State private var showOnboarding = false
+    /// The last version whose What's New was shown (or that came with the walkthrough)
+    @AppStorage("lastWhatsNewVersion") private var lastWhatsNewVersion = ""
+    @State private var whatsNew: WhatsNew?
 
     var body: some View {
         // The bar takes its own space above the tabs, so nothing in them slides under it
@@ -53,10 +62,44 @@ struct ContentView: View {
                                                             direction: link.direction)])
             selectedTab = 2
         }
+        .onAppear {
+            if hasCompletedOnboarding {
+                showWhatsNewIfNeeded()
+            } else {
+                showOnboarding = true
+            }
+        }
+        .fullScreenCover(isPresented: $showOnboarding) {
+            OnboardingView {
+                hasCompletedOnboarding = true
+                // A new install learns it all from the walkthrough
+                lastWhatsNewVersion = WhatsNew.current?.version ?? ""
+                showOnboarding = false
+            }
+        }
+        .fullScreenCover(item: $whatsNew) { whatsNew in
+            WhatsNewView(whatsNew: whatsNew) { self.whatsNew = nil }
+        }
         .onChange(of: index.isLoaded, initial: true) { _, loaded in
             // Favorites saved before they kept their route type get it now, for the widgets
             if loaded { FavoritesStore.shared.fillRouteTypes { index.route($0)?.type } }
         }
+    }
+
+    /// Shows what's new, once, to someone who updated to a version that has
+    /// something to show. Marked as seen as soon as it's up, so it never comes
+    /// back, however it's closed.
+    private func showWhatsNewIfNeeded() {
+        guard let current = WhatsNew.current else { return }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-previewWhatsNew") {
+            whatsNew = current
+            return
+        }
+        #endif
+        guard current.version != lastWhatsNewVersion else { return }
+        lastWhatsNewVersion = current.version
+        whatsNew = current
     }
 
     private var tabs: some View {
