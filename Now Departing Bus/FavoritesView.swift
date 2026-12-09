@@ -95,7 +95,7 @@ struct FavoritesView: View {
                         }
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
                         .moveDisabled(true)
                         .deleteDisabled(true)
                         if let offer {
@@ -129,6 +129,8 @@ struct FavoritesView: View {
                         .onMove(perform: favorites.move(fromOffsets:toOffset:))
                     }
                     .scrollContentBackground(.hidden)
+                    // No grouped-list margin on top, so the title sits where Nearby's does
+                    .contentMargins(.top, 0, for: .scrollContent)
                     .refreshable { await model.refresh(favorites.favorites) }
                 }
             }
