@@ -200,6 +200,10 @@ enum HeadsignFormatter {
                 break
             }
         }
+        // Subway shuttles: "L TRAIN TO 8 AV-14 ST" already reads after "To"
+        if let range = s.range(of: #"^[A-Z0-9]{1,2} (TRAIN|LINE)( SHUTTLE)? TO\s+"#, options: [.regularExpression, .caseInsensitive]) {
+            s = String(s[range.upperBound...])
+        }
         if let range = s.range(of: #"\s+-?via\s"#, options: [.regularExpression, .caseInsensitive]) {
             s = String(s[..<range.lowerBound])
         }

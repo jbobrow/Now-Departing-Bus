@@ -224,7 +224,7 @@ struct FollowOffer: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
             HStack(spacing: 12) {
-                Image(systemName: "bell.badge.fill")
+                Image(systemName: "signpost.right.fill")
                     .font(.title3)
                     .foregroundStyle(style.color)
                 VStack(alignment: .leading, spacing: 2) {
