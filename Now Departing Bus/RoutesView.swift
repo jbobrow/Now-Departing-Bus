@@ -57,6 +57,8 @@ struct RoutesView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    ScreenHeader(title: "Routes")
+                    SearchField(text: $query, prompt: "Route, street or stop code")
                     if query.trimmingCharacters(in: .whitespaces).isEmpty {
                         boroughPicker
                         grid
@@ -69,9 +71,7 @@ struct RoutesView: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Routes")
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: "Route, street or stop code")
+            .toolbar(.hidden, for: .navigationBar)
             .busDestinations()
         }
     }
@@ -146,6 +146,47 @@ struct RoutesView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Search
+
+/// A search box that sits in the page, under the title like the other tabs
+struct SearchField: View {
+    @Binding var text: String
+    let prompt: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField(prompt, text: $text)
+                    .focused($focused)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                if !text.isEmpty {
+                    Button { text = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear")
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            if focused {
+                Button("Cancel") {
+                    text = ""
+                    focused = false
+                }
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: focused)
     }
 }
 

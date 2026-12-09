@@ -76,26 +76,28 @@ struct FavoritesView: View {
         NavigationStack(path: $path) {
             Group {
                 if favorites.favorites.isEmpty {
-                    VStack {
+                    VStack(alignment: .leading) {
+                        ScreenHeader(title: "Favorites")
                         Spacer()
                         MessageCard(
                             symbol: "heart",
                             title: "No favorites yet",
                             message: "Press and hold any bus on Nearby or a route's stop, or open one and tap Add to Favorites."
                         )
-                        .padding(.horizontal, 16)
                         Spacer()
                     }
+                    .padding(.horizontal, 16)
                 } else {
                     List {
-                        if let updated = model.lastUpdated {
-                            UpdatedAgoText(date: updated)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
-                                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                        ScreenHeader(title: "Favorites", updated: model.lastUpdated) {
+                            EditButton()
+                                .font(.body.weight(.semibold))
                         }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                        .moveDisabled(true)
+                        .deleteDisabled(true)
                         if let offer {
                             FollowOffer(favorite: offer.favorite, arrival: offer.arrival,
                                         style: index.style(for: offer.favorite.routeID)) {
@@ -128,11 +130,10 @@ struct FavoritesView: View {
                     }
                     .scrollContentBackground(.hidden)
                     .refreshable { await model.refresh(favorites.favorites) }
-                    .toolbar { EditButton() }
                 }
             }
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Favorites")
+            .toolbar(.hidden, for: .navigationBar)
             .busDestinations()
             .task(id: favorites.favorites.map(\.id)) {
                 await model.keepRefreshing(favorites.favorites)
