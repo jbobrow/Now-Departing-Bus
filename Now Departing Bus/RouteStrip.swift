@@ -4,7 +4,7 @@
 //
 //  The stops before yours, with the next buses drawn where they are. It
 //  starts folded into one row (where the next bus is), so the buttons below
-//  are on screen when the page opens; a tap opens the six stops (remembered).
+//  are on screen when the page opens; a tap opens the six stops.
 //  A bus "N stops away" is past the stop N before yours, on its way to the
 //  next one.
 //
@@ -19,7 +19,8 @@ struct RouteStrip: View {
     let style: RouteStyle
 
     @ObservedObject private var index = StopIndex.shared
-    @AppStorage("routeStripExpanded") private var expanded = false
+    /// Folded every time the page opens
+    @State private var expanded = false
 
     static let stopsShown = 6
     private let rowHeight: CGFloat = 30
