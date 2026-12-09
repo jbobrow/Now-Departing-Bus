@@ -21,7 +21,7 @@
       "sub": "On your side of the street.",
       "captures": ["02-nearby"],
       "alt": ["Nearby tab listing the next buses at the stops around 1 Av and E 14 St"],
-      "standin": true
+      "standin": false
     },
     {
       "id": "03-countdown",
@@ -31,7 +31,7 @@
       "sub": "That's it.",
       "captures": ["03-countdown"],
       "alt": ["Countdown for the uptown M15 at 1 Av and E 14 St with one large number"],
-      "standin": true
+      "standin": false
     },
     {
       "id": "04-riding",
@@ -41,7 +41,7 @@
       "sub": "On the Lock Screen.",
       "captures": ["04-riding"],
       "alt": ["Lock Screen Live Activity counting the stops to the rider's destination"],
-      "standin": true
+      "standin": false
     },
     {
       "id": "05-routes",
@@ -51,7 +51,7 @@
       "sub": "",
       "captures": ["05-routes"],
       "alt": ["Routes tab with every Manhattan bus route by service type"],
-      "standin": true
+      "standin": false
     },
     {
       "id": "06-watch",
@@ -61,7 +61,7 @@
       "sub": "",
       "captures": ["06-watch-countdown", "06-watch-list"],
       "alt": ["Apple Watch countdown for a favorite bus", "Apple Watch list of favorite buses"],
-      "standin": true
+      "standin": false
     },
     {
       "id": "07-free",
@@ -71,7 +71,7 @@
       "sub": "Made by one person.",
       "captures": ["07-free"],
       "alt": ["Favorites tab with saved buses and their next times"],
-      "standin": true
+      "standin": false
     }
   ]
 }
