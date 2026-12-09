@@ -103,6 +103,8 @@ struct CountdownView: View {
     @ObservedObject private var following = BusActivityManager.shared
     @ObservedObject private var rides = RideTracker.shared
     @State private var choosingDestination = false
+    /// Live times for this bus counted once toward asking for a review
+    @State private var countedForReview = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(target: CountdownTarget) {
@@ -168,11 +170,18 @@ struct CountdownView: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refresh() }
         .task { await model.keepRefreshing() }
+        .onAppear { ReviewMoments.checkingABus() }
+        .onDisappear { ReviewMoments.checkingABus() }
         .animation(crossAnimation, value: model.arrivals.map(\.id))
         .animation(crossAnimation, value: model.alerts.map(\.id))
         .onChange(of: model.arrivals) { _, arrivals in
             // Keep a followed bus's Live Activity as fresh as this screen
             if following.isFollowing(target), model.lastUpdated != nil { following.update(arrivals) }
+            // Live times for the bus they wanted: what the app is for
+            if !countedForReview, model.lastUpdated != nil, arrivals.contains(where: { $0.expected != nil }) {
+                countedForReview = true
+                ReviewMoments.liveTimesShown()
+            }
         }
         .sheet(isPresented: $choosingDestination) {
             if let route, let direction = rideDirection {
@@ -434,7 +443,9 @@ struct CountdownView: View {
                 .buttonStyle(CardButtonStyle())
             }
             Button {
-                if isFavorite { Haptics.remove() } else { Haptics.add() }
+                let adding = !isFavorite
+                if adding { Haptics.add() } else { Haptics.remove() }
+                defer { if adding { ReviewMoments.favoriteSaved(afterError: model.failed) } }
                 favorites.toggle(FavoriteBus(
                     stopCode: target.stopCode,
                     routeID: target.routeID,
