@@ -377,7 +377,7 @@ struct CountdownView: View {
                     Button {
                         choosingDestination = true
                     } label: {
-                        Label("I'm on this bus", systemImage: "bus")
+                        Label("I'm on this bus", systemImage: "bus.fill")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(CardButtonStyle())
