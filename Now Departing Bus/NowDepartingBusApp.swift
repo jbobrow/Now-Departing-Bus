@@ -15,6 +15,8 @@ struct NowDepartingBusApp: App {
         // followed bus from before, turns off location a quit ride left behind, and shows ride alerts
         _ = BusActivityManager.shared
         _ = RideTracker.shared
+        // Favorites follow to the watch app
+        WatchSyncManager.shared.activate()
     }
 
     var body: some Scene {

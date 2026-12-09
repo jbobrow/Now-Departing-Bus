@@ -31,7 +31,12 @@ final class NearbyModel: ObservableObject {
     /// Show at least this many stops, reaching farther when few are close
     static let minimumStops = 3
     static let maximumStops = 10
+    /// The watch asks less often: its radio costs more battery than a phone's
+    #if os(watchOS)
+    static let refreshInterval: TimeInterval = 30
+    #else
     static let refreshInterval: TimeInterval = 20
+    #endif
 
     private var origin: CLLocation?
     private let index: StopIndex
@@ -88,7 +93,7 @@ final class NearbyModel: ObservableObject {
         lastUpdated = Date()
     }
 
-    /// Refreshes every 20 seconds until the task is cancelled (the view goes away)
+    /// Refreshes every `refreshInterval` until the task is cancelled (the view goes away)
     func keepRefreshing() async {
         while !Task.isCancelled {
             await refresh()
