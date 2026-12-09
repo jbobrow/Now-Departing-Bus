@@ -13,6 +13,7 @@ struct RouteDetailView: View {
     let route: BusRoute
     @EnvironmentObject private var locationManager: LocationManager
     @ObservedObject private var index = StopIndex.shared
+    @ObservedObject private var favorites = FavoritesStore.shared
     @State private var directionID: Int?
 
     private var style: RouteStyle { .forType(route.type) }
@@ -91,6 +92,7 @@ struct RouteDetailView: View {
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(codes.enumerated()), id: \.offset) { i, code in
                 let stop = index.stop(code)
+                let isFavorite = favorites.contains(stopCode: code, routeID: route.id, direction: direction.id)
                 NavigationLink(value: CountdownTarget(stopCode: code, routeID: route.id, direction: direction.id)) {
                     HStack(spacing: 14) {
                         // The line, with a dot for each stop
@@ -100,10 +102,15 @@ struct RouteDetailView: View {
                                 .frame(width: 4)
                                 .padding(.top, i == 0 ? 22 : 0)
                                 .padding(.bottom, i == codes.count - 1 ? 22 : 0)
-                            Circle()
-                                .fill(code == nearest ? Color.white : Color.black)
-                                .frame(width: code == nearest ? 14 : 10, height: code == nearest ? 14 : 10)
-                                .overlay(Circle().strokeBorder(code == nearest ? Color.white : style.color, lineWidth: 2.5))
+                            if isFavorite {
+                                // A favorite stop wears the heart in place of its dot
+                                OutlinedSymbolBadge(size: 14, outline: 2.5)
+                            } else {
+                                Circle()
+                                    .fill(code == nearest ? Color.white : Color.black)
+                                    .frame(width: code == nearest ? 14 : 10, height: code == nearest ? 14 : 10)
+                                    .overlay(Circle().strokeBorder(code == nearest ? Color.white : style.color, lineWidth: 2.5))
+                            }
                         }
                         .frame(width: 20)
                         VStack(alignment: .leading, spacing: 2) {

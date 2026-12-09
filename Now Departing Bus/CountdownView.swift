@@ -183,6 +183,8 @@ struct CountdownView: View {
     private var titleRow: some View {
         HStack(spacing: 12) {
             RouteBadge(routeID: target.routeID, style: style, size: .large)
+                .favoriteBadge(isFavorite, size: 16)
+                .animation(.snappy, value: isFavorite)
             VStack(alignment: .leading, spacing: 2) {
                 Text(stop?.name ?? "Stop \(target.stopCode)")
                     .font(.headline)
