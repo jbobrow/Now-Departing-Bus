@@ -188,7 +188,7 @@ extension OnboardingPage {
             .multilineTextAlignment(.center)
         if let superscript {
             let capHeight = UIFont.systemFont(ofSize: Self.titleSize, weight: .heavy).capHeight
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
                 title
                 Text(superscript)
                     .font(.system(size: Self.titleSize * 0.34, weight: .bold))
