@@ -2,7 +2,9 @@
 //  RouteStrip.swift
 //  Now Departing Bus
 //
-//  The six stops before yours, with the next buses drawn where they are.
+//  The stops before yours, with the next buses drawn where they are: three
+//  to start, so the buttons below are on screen when it opens, and six with
+//  a tap (remembered).
 //  A bus "N stops away" is past the stop N before yours, on its way to the
 //  next one.
 //
@@ -17,8 +19,11 @@ struct RouteStrip: View {
     let style: RouteStyle
 
     @ObservedObject private var index = StopIndex.shared
+    @AppStorage("routeStripExpanded") private var expanded = false
 
-    static let stopsShown = 6
+    static let stopsCollapsed = 3
+    static let stopsExpanded = 6
+    private var stopsShown: Int { expanded ? Self.stopsExpanded : Self.stopsCollapsed }
     private let rowHeight: CGFloat = 30
     private let lineX: CGFloat = 26
 
@@ -31,7 +36,7 @@ struct RouteStrip: View {
     var body: some View {
         if let direction = route.direction(serving: stopCode, preferring: direction),
            let here = direction.stops.firstIndex(of: stopCode) {
-            let start = max(0, here - Self.stopsShown)
+            let start = max(0, here - stopsShown)
             let codes = Array(direction.stops[start...min(here + 1, direction.stops.count - 1)])
             let hereRow = here - start
             let markers = markers(hereRow: hereRow)
@@ -65,10 +70,28 @@ struct RouteStrip: View {
                     }
                 }
                 .frame(height: rowHeight * CGFloat(codes.count))
+                .clipped()
+
+                if here > Self.stopsCollapsed {
+                    HStack(spacing: 6) {
+                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        Text(expanded ? "Fewer stops" : "More stops")
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color(white: 0.5))
+                    .padding(.leading, lineX + 18)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard here > Self.stopsCollapsed else { return }
+                withAnimation(.snappy) { expanded.toggle() }
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilitySummary(hereRow: hereRow))
+            .accessibilityHint(here > Self.stopsCollapsed ? (expanded ? "Shows fewer stops" : "Shows more stops") : "")
+            .accessibilityAddTraits(here > Self.stopsCollapsed ? .isButton : [])
         }
     }
 
