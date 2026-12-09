@@ -56,7 +56,7 @@ struct AboutView<AppRows: View>: View {
     @Environment(\.aboutStyle) private var style
 
     /// Every app links here.
-    static var moreApps: URL { URL(string: "https://app.jonbobrow.com")! }
+    static var moreApps: URL { URL(string: "https://apps.jonbobrow.com")! }
 
     var body: some View {
         List {
@@ -162,7 +162,7 @@ struct AboutView<AppRows: View>: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(style.ink)   // the signature takes its gray from this
-            .accessibilityHint("Opens app.jonbobrow.com")
+            .accessibilityHint("Opens apps.jonbobrow.com")
         }
     }
 
