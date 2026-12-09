@@ -31,10 +31,11 @@
   .copy { flex: 1 1 420px; display: flex; flex-direction: column; gap: 2rem; padding-bottom: 6rem; }
   .title { font-size: 6rem; line-height: .95; font-weight: bold; letter-spacing: -.125rem; }
   .title .kern-rt { letter-spacing: .02em; }
+  /* Bus rides as a superscript: its top meets Departing's cap height, tucked in close to the g */
   .title .bus {
-    display: inline-flex; align-items: center; vertical-align: .55rem; margin-left: .9rem;
-    height: 4.4rem; padding: 0 1.1rem; border-radius: 1rem; background: var(--accent);
-    font-size: 3.3rem; letter-spacing: -.04rem; transition: background .4s;
+    display: inline-flex; align-items: center; position: relative; top: -1.2em; margin-left: .12em;
+    font-size: .34em; height: 1.36em; padding: 0 .4em; border-radius: .32em; background: var(--accent);
+    letter-spacing: -.01em; line-height: 1; transition: background .4s;
   }
   .tagline { font-size: 1.875rem; line-height: 1.3; }
   .blurb { font-size: 1.0625rem; line-height: 1.5; color: #a1a1a6; max-width: 26rem; }
@@ -104,7 +105,6 @@
     .hero { flex-direction: column; align-items: center; gap: 2.5rem; }
     .copy { padding-bottom: 0; }
     .title { font-size: 3.4rem; letter-spacing: -.06rem; }
-    .title .bus { height: 2.7rem; font-size: 2rem; border-radius: .6rem; padding: 0 .7rem; vertical-align: .3rem; margin-left: .5rem; }
     .tagline { font-size: 1.5rem; }
     .pole { height: 120px; }
   }
@@ -120,7 +120,7 @@
   <div class="top">
     <div class="hero">
       <div class="copy">
-        <h1 class="title">Now<br>Depa<span class="kern-rt">r</span>ting <span class="bus">Bus</span></h1>
+        <h1 class="title">Now<br>Depa<span class="kern-rt">r</span>ting<span class="bus">Bus</span></h1>
         <p class="tagline">Know when your bus is coming.<br>That's it.</p>
         <p class="blurb">Live NYC bus countdowns for the stops around you, on your iPhone, your Home Screen, your Lock Screen and your wrist. A sibling of <a href="https://nowdeparting.app">Now Departing</a> for the subway.</p>
         <span class="soon"><i></i>Coming soon to the App Store</span>
