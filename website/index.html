@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Now Departing: NYC Bus</title>
+<meta name="description" content="Live NYC bus countdowns on your iPhone, Home Screen, Lock Screen and Apple Watch. Coming soon.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="Now Departing: NYC Bus">
+<meta property="og:description" content="Know when your bus is coming. That's it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='6' width='28' height='20' rx='5' fill='%232F6FE4'/%3E%3Ctext x='16' y='21' font-family='Helvetica,Arial' font-weight='900' font-size='12' text-anchor='middle' fill='white'%3EM15%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --local: #2F6FE4; --sbs: #0AA0E0; --limited: #E0312F; --express: #119A55; --rush: #F08A00;
+    --ink: #fff; --dim: rgba(255,255,255,.55); --faint: rgba(255,255,255,.12);
+    --accent: var(--local);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; color: var(--ink); }
+  body {
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 980px; margin: 0 auto; padding: 72px 24px 40px; }
+  a { color: inherit; }
+
+  .hero { display: grid; grid-template-columns: 1fr auto; gap: 56px; align-items: center; }
+  h1 { font-size: clamp(40px, 7vw, 68px); line-height: 1.02; letter-spacing: -.03em; font-weight: 900; margin: 0; }
+  h1 span { display: block; color: var(--dim); }
+  .lede { font-size: 20px; color: var(--dim); max-width: 30em; margin: 22px 0 28px; }
+  .soon {
+    display: inline-flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 999px;
+    background: var(--faint); font-weight: 700; font-size: 15px;
+  }
+  .soon i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); transition: background .4s; }
+
+  /* The stop: a pole, its sign, and the stop's countdown */
+  .stop { width: 248px; margin: 0; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .stop:focus-visible { outline: 2px solid var(--accent); outline-offset: 8px; border-radius: 12px; }
+  .sign { background: #fff; color: #111; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
+  .band {
+    background: var(--accent); color: #fff; padding: 10px 14px 9px; display: flex; align-items: center; gap: 10px;
+    font-weight: 900; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; transition: background .4s;
+  }
+  .band svg { flex: none; }
+  .routes { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px; min-height: 104px; align-content: flex-start; }
+  .tile {
+    display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 9px; border-radius: 8px;
+    background: var(--accent); color: #fff; font-weight: 900; font-size: 17px; letter-spacing: -.01em;
+    transition: background .4s;
+  }
+  .tile b { background: #fff; color: var(--accent); font-size: 12px; line-height: 1; padding: 2px 4px; border-radius: 3px; transition: color .4s; }
+  .where { padding: 0 14px 12px; font-size: 12px; color: #666; font-weight: 600; }
+  .led {
+    margin: 10px 8px 0; background: #0b0b0b; border: 1px solid #222; border-radius: 8px; padding: 9px 12px;
+    font: 700 15px/1 ui-monospace, "SF Mono", Menlo, monospace; color: #ffb000; display: flex; justify-content: space-between;
+  }
+  .pole { width: 10px; height: 150px; margin: 0 auto; background: linear-gradient(90deg,#6b6f76,#b9bdc4,#6b6f76); }
+  .base { width: 64px; height: 8px; margin: 0 auto; border-radius: 4px 4px 0 0; background: #2a2a2a; }
+  .types { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
+  .types button {
+    width: 10px; height: 10px; padding: 0; border: 0; border-radius: 50%; background: var(--faint); cursor: pointer;
+  }
+  .types button[aria-pressed="true"] { background: var(--accent); }
+  .hint { text-align: center; color: var(--dim); font-size: 13px; margin-top: 10px; }
+
+  .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; margin: 96px 0 0; padding: 0; list-style: none; }
+  .features h2 { font-size: 17px; margin: 0 0 6px; font-weight: 800; }
+  .features p { margin: 0; color: var(--dim); font-size: 15px; }
+  .features svg { display: block; margin-bottom: 12px; }
+
+  footer { max-width: 980px; margin: 0 auto; padding: 40px 24px 56px; color: var(--dim); font-size: 14px;
+           display: flex; flex-wrap: wrap; gap: 8px 22px; border-top: 1px solid var(--faint); }
+  footer a { text-decoration: none; }
+  footer a:hover { color: var(--ink); }
+  footer .grow { flex: 1; }
+
+  @media (max-width: 760px) {
+    main { padding-top: 40px; }
+    .hero { grid-template-columns: 1fr; gap: 40px; }
+    .stop { margin: 0 auto; }
+    .features { grid-template-columns: 1fr 1fr; margin-top: 64px; }
+    footer { flex-direction: column; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div>
+      <h1>Know when your bus is coming. <span>That's it.</span></h1>
+      <p class="lede">Live NYC bus countdowns on your iPhone, Home Screen, Lock Screen and wrist. From the maker of <a href="https://nowdeparting.app">Now Departing</a> for the subway.</p>
+      <span class="soon"><i></i>Coming soon to the App Store</span>
+    </div>
+
+    <figure class="stop" id="stop" tabindex="0" role="button" aria-label="Bus stop sign. Tap to see another kind of stop.">
+      <div class="sign">
+        <div class="band" id="band">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M6 3h12a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.7V20a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2.3A2 2 0 0 1 3 16V6a3 3 0 0 1 3-3Zm0 3v5h12V6H6Zm1.5 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/></svg>
+          <span id="kind">Bus stop</span>
+        </div>
+        <div class="routes" id="routes"></div>
+        <div class="where" id="where"></div>
+      </div>
+      <div class="led" aria-live="polite"><span id="next"></span><span id="mins"></span></div>
+      <div class="pole"></div>
+      <div class="base"></div>
+      <div class="types" id="types"></div>
+      <p class="hint">Every kind of stop. Tap the sign.</p>
+    </figure>
+  </section>
+
+  <ul class="features">
+    <li>
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 3 3 10.5l7.2 2.3L12.5 20z"/></svg>
+      <h2>Nearby</h2><p>Every bus at the stops around you, on the right side of the street.</p>
+    </li>
+    <li>
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 2h2v3h6l3 3-3 3h-6v2h-2v-2H5l-3-3 3-3h6V2Zm0 13h2v7h-2z"/></svg>
+      <h2>Wait for bus</h2><p>Follow it on the Lock Screen and in the Dynamic Island.</p>
+    </li>
+    <li>
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3h12a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.7V20a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2.3A2 2 0 0 1 3 16V6a3 3 0 0 1 3-3Zm0 3v5h12V6H6Z"/></svg>
+      <h2>I'm on this bus</h2><p>Counts the stops to yours and taps you one before.</p>
+    </li>
+    <li>
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 1h8l.8 4A6 6 0 0 1 18 7v10a6 6 0 0 1-1.2 2L16 23H8l-.8-4A6 6 0 0 1 6 17V7a6 6 0 0 1 1.2-2Zm1 6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1Z"/></svg>
+      <h2>Widgets and Watch</h2><p>Your favorite buses on the Home Screen and your wrist.</p>
+    </li>
+  </ul>
+</main>
+
+<footer>
+  <span class="grow">Data from MTA Bus Time. Not affiliated with the MTA.</span>
+  <a href="https://nowdeparting.app">Now Departing for the subway</a>
+  <a href="privacy.html">Privacy</a>
+  <a href="https://github.com/jbobrow/Now-Departing-Bus/issues">Support</a>
+  <a href="https://jonbobrow.com">Jonathan Bobrow</a>
+</footer>
+
+<script>
+  // The kinds of stop New York has, each with its sign, routes and a stop to stand at
+  const stops = [
+    { kind: "Bus stop", color: "--local", where: "1 Av / E 14 St",
+      routes: [["M15"], ["M14A", "+"], ["M14D", "+"]], next: "M15 East Harlem" },
+    { kind: "Select Bus Service", color: "--sbs", where: "Tap or pay at the pole before you board",
+      routes: [["M15", "+"], ["Bx12", "+"], ["B44", "+"], ["Q44", "+"]], next: "M15+ South Ferry" },
+    { kind: "Limited stop", color: "--limited", where: "Fewer stops, same street",
+      routes: [["M98", "L"], ["B103", "L"], ["Q113", "L"]], next: "M98 Washington Hts" },
+    { kind: "Express", color: "--express", where: "One seat to Manhattan",
+      routes: [["QM2"], ["BxM1"], ["SIM1C"], ["X27"]], next: "QM2 Midtown" },
+    { kind: "Rush", color: "--rush", where: "Rush hours, fewer stops",
+      routes: [["Q114", "R"], ["Q111", "R"]], next: "Q114 Far Rockaway" },
+  ];
+  const $ = id => document.getElementById(id);
+  const root = document.documentElement;
+  let i = 0, mins = 6, timer;
+
+  const dots = stops.map((s, n) => {
+    const b = document.createElement("button");
+    b.setAttribute("aria-label", s.kind);
+    b.addEventListener("click", e => { e.stopPropagation(); show(n); restart(); });
+    $("types").appendChild(b);
+    return b;
+  });
+
+  function show(n) {
+    i = (n + stops.length) % stops.length;
+    const s = stops[i];
+    root.style.setProperty("--accent", `var(${s.color})`);
+    $("kind").textContent = s.kind;
+    $("where").textContent = s.where;
+    $("routes").innerHTML = s.routes.map(([r, tag]) =>
+      `<span class="tile">${r}${tag ? `<b>${tag}</b>` : ""}</span>`).join("");
+    $("next").textContent = s.next;
+    mins = 2 + ((i * 3 + 4) % 9);
+    $("mins").textContent = `${mins} min`;
+    dots.forEach((d, k) => d.setAttribute("aria-pressed", k === i));
+  }
+
+  // The countdown ticks down, and the stop changes when its bus arrives
+  function tick() {
+    mins -= 1;
+    if (mins <= 0) { $("mins").textContent = "Now"; setTimeout(() => show(i + 1), 1600); return; }
+    $("mins").textContent = `${mins} min`;
+  }
+  function restart() {
+    clearInterval(timer);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) timer = setInterval(tick, 1800);
+  }
+
+  $("stop").addEventListener("click", () => { show(i + 1); restart(); });
+  $("stop").addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(i + 1); restart(); }
+  });
+  show(0);
+  restart();
+</script>
+</body>
+</html>
