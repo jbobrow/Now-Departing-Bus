@@ -14,6 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap" rel="stylesheet">
 <link rel="icon" href="favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="demo.css">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   :root {
@@ -160,6 +161,9 @@
     <div class="kinds" id="kinds" aria-label="Kinds of bus stop"></div>
     <p class="hint">New York has five kinds of bus stop. The app knows them all.</p>
 
+    <!-- The app itself, at actual size, on a loop (demo.js) -->
+    <section class="demo" id="demo" aria-label="The app: Nearby, a countdown, Wait for bus, I'm on this bus, Routes and Favorites"></section>
+
     <section class="features" aria-label="Features">
       <div class="feature">
         <div class="art"><span class="mini">M15</span><span class="big">4 min</span></div>
@@ -242,5 +246,6 @@
   show(0);
   restart();
 </script>
+<script src="demo.js" defer></script>
 </body>
 </html>
