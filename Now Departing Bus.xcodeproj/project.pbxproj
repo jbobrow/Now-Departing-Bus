@@ -590,6 +590,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Now Departing Bus/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "NYC Bus";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Now Departing uses your location to show the bus stops near you and how long it takes to walk to them. When you ride a bus, it keeps using your location, with the blue indicator showing, to count the stops and tell you when yours is next.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -626,6 +627,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Now Departing Bus/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "NYC Bus";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Now Departing uses your location to show the bus stops near you and how long it takes to walk to them. When you ride a bus, it keeps using your location, with the blue indicator showing, to count the stops and tell you when yours is next.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -719,7 +721,7 @@
 				DEVELOPMENT_TEAM = 63KWA2RPU8;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Now Departing Bus";
+				INFOPLIST_KEY_CFBundleDisplayName = "NYC Bus";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Now Departing uses your location to show the bus stops near you and their next buses.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
@@ -752,7 +754,7 @@
 				DEVELOPMENT_TEAM = 63KWA2RPU8;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Now Departing Bus";
+				INFOPLIST_KEY_CFBundleDisplayName = "NYC Bus";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Now Departing uses your location to show the bus stops near you and their next buses.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
