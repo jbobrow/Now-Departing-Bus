@@ -76,13 +76,8 @@ struct RoutesView: View {
     }
 
     private var boroughPicker: some View {
-        Picker("Borough", selection: Binding(get: { borough }, set: { boroughRaw = $0.rawValue })) {
-            ForEach(RouteBorough.allCases) { b in
-                Text(b.rawValue).tag(b)
-            }
-        }
-        .pickerStyle(.segmented)
-        .accessibilityLabel("Borough")
+        BoroughPills(selection: Binding(get: { borough }, set: { boroughRaw = $0.rawValue }))
+            .padding(.horizontal, -16)
     }
 
     private func routes(in borough: RouteBorough) -> [BusRoute] {
@@ -148,6 +143,83 @@ struct RoutesView: View {
                               openRoute: { path.append($0) },
                               openCountdown: { path.append($0) })
                 }
+            }
+        }
+    }
+}
+
+// MARK: - Borough pills
+
+/// The boroughs in full, one scrolling row of pills. The chosen one scrolls into view, the
+/// trailing edge fades to show there's more, and the first few visits give a small nudge.
+struct BoroughPills: View {
+    @Binding var selection: RouteBorough
+    @AppStorage("boroughPillsHints") private var hintsShown = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var nudge: CGFloat = 0
+
+    private static let hintVisits = 3
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(RouteBorough.allCases) { b in
+                        pill(b)
+                            .id(b)
+                    }
+                }
+                .offset(x: nudge)
+            }
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .mask {
+                HStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 12)
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 32)
+                }
+            }
+            .onAppear {
+                proxy.scrollTo(selection, anchor: .center)
+                hint()
+            }
+            .onChange(of: selection) { _, new in
+                withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(new, anchor: .center) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Borough")
+    }
+
+    private func pill(_ b: RouteBorough) -> some View {
+        let selected = b == selection
+        return Button {
+            selection = b
+        } label: {
+            Text(b.name)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(selected ? Color.black : Color.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 9)
+                .background(selected ? Color.white : Color(white: 0.14), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// Slide the row left a little and back, so it reads as scrollable
+    private func hint() {
+        guard hintsShown < Self.hintVisits, !reduceMotion else { return }
+        hintsShown += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            withAnimation(.easeOut(duration: 0.35)) { nudge = -36 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { nudge = 0 }
             }
         }
     }
