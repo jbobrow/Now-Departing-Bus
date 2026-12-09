@@ -58,6 +58,7 @@ struct OnboardingView: View {
             TabView(selection: $page) {
                 OnboardingPage(
                     title: "Now Departing",
+                    superscript: "Bus",
                     message: "Know when your bus is coming.\nThat's it."
                 ) { BusStopSignArt() }
                     .tag(0)
@@ -139,6 +140,7 @@ struct OnboardingButton: View {
 /// about it. Scrolls when it doesn't fit (a small phone at a large text size).
 private struct OnboardingPage<Art: View, Footer: View>: View {
     let title: String
+    var superscript: String? = nil
     let message: String
     @ViewBuilder let art: Art
     @ViewBuilder let footer: Footer
@@ -152,10 +154,7 @@ private struct OnboardingPage<Art: View, Footer: View>: View {
                         .frame(maxWidth: 340)
                         .accessibilityHidden(true)
                     Spacer(minLength: 28)
-                    Text(title)
-                        .font(.system(size: 32, weight: .heavy))
-                        .tracking(-0.5)
-                        .multilineTextAlignment(.center)
+                    titleView
                         .accessibilityAddTraits(.isHeader)
                     Text(message.noWidow)
                         .font(.body)
@@ -177,9 +176,39 @@ private struct OnboardingPage<Art: View, Footer: View>: View {
     }
 }
 
+extension OnboardingPage {
+    private static var titleSize: CGFloat { 32 }
+
+    /// The title, with an optional tile riding as a superscript: its top meets
+    /// the title's cap height, tucked in close, like the website's wordmark.
+    @ViewBuilder var titleView: some View {
+        let title = Text(title)
+            .font(.system(size: Self.titleSize, weight: .heavy))
+            .tracking(-0.5)
+            .multilineTextAlignment(.center)
+        if let superscript {
+            let capHeight = UIFont.systemFont(ofSize: Self.titleSize, weight: .heavy).capHeight
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                title
+                Text(superscript)
+                    .font(.system(size: Self.titleSize * 0.34, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 4.5)
+                    .frame(height: Self.titleSize * 0.46)
+                    .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .alignmentGuide(.firstTextBaseline) { $0[.top] + capHeight }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(self.title) \(superscript)")
+        } else {
+            title
+        }
+    }
+}
+
 extension OnboardingPage where Footer == EmptyView {
-    init(title: String, message: String, @ViewBuilder art: () -> Art) {
-        self.init(title: title, message: message, art: art, footer: { EmptyView() })
+    init(title: String, superscript: String? = nil, message: String, @ViewBuilder art: () -> Art) {
+        self.init(title: title, superscript: superscript, message: message, art: art, footer: { EmptyView() })
     }
 }
 
