@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Now Departing: NYC Bus</title>
-<meta name="description" content="Live NYC bus countdowns on your iPhone, Home Screen, Lock Screen and Apple Watch. Coming soon.">
+<meta name="description" content="Live NYC bus countdowns on your iPhone, Home Screen, Lock Screen and Apple Watch. Try the beta on TestFlight.">
 <meta property="og:title" content="Now Departing: NYC Bus">
 <meta property="og:description" content="Know when your bus is coming. That's it.">
 <meta property="og:type" content="website">
@@ -40,11 +40,15 @@
   }
   .tagline { font-size: 1.875rem; line-height: 1.3; }
   .blurb { font-size: 1.0625rem; line-height: 1.5; color: #a1a1a6; max-width: 26rem; }
-  .soon {
-    align-self: flex-start; display: inline-flex; align-items: center; gap: 10px;
-    padding: 14px 24px; border-radius: 999px; background: #1c1c1e; font-size: 17px; font-weight: 700;
+  /* The beta, as on the Sonos widget's site: a white pill with the Apple logo */
+  .download {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: 8px;
+    padding: 14px 26px; border-radius: 999px; background: #fff; color: #000;
+    font-size: 17px; font-weight: 700; text-decoration: none; transition: transform .15s ease;
   }
-  .soon i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); transition: background .4s; }
+  .download svg { flex: none; margin-top: -2px; }
+  a.download:hover { transform: scale(1.04); }
+  a.download:active { transform: scale(.97); }
 
   /* The stop: its sign, its countdown, and a pole standing where the black meets the light */
   .stop { position: relative; width: 270px; flex-shrink: 0; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -130,7 +134,11 @@
         <h1 class="title">Now<br>Depa<span class="kern-rt">r</span>ting<span class="bus">Bus</span></h1>
         <p class="tagline">Know when your bus is coming.<br>That's it.</p>
         <p class="blurb">Live NYC bus countdowns for the stops around you, on your iPhone, your Home Screen, your Lock Screen and your wrist. A sibling of <a href="https://nowdeparting.app">Now Departing</a> for the subway.</p>
-        <span class="soon"><i></i>Coming soon to the App Store</span>
+        <!-- The beta, until the app is on the App Store. Then link https://apps.apple.com/app/idXXXXXXXXXX and say "Download for iPhone". -->
+        <a class="download" href="https://testflight.apple.com/join/HBRVrEvh">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+          Try the beta on TestFlight
+        </a>
       </div>
 
       <div class="stop" id="stop" tabindex="0" role="button" aria-label="A bus stop sign. Tap to see another kind of stop.">
