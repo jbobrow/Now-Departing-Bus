@@ -46,7 +46,7 @@
   .soon i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); transition: background .4s; }
 
   /* The stop: its sign, its countdown, and a pole standing where the black meets the light */
-  .stop { width: 270px; flex-shrink: 0; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .stop { position: relative; width: 270px; flex-shrink: 0; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
   .stop:focus-visible { outline: 2px solid var(--accent); outline-offset: 10px; border-radius: 14px; }
   .sign { background: #fff; color: #1c1c1e; border-radius: 12px; overflow: hidden; }
   .band {
@@ -65,7 +65,13 @@
     font: 15px/1 "Silkscreen", ui-monospace, Menlo, monospace; color: #FFB000; display: flex; justify-content: space-between; gap: 10px;
     white-space: nowrap; overflow: hidden;
   }
-  .pole { width: 10px; height: 190px; margin: 0 auto; background: linear-gradient(90deg, #5c6067, #c4c8ce, #5c6067); }
+  /* One pole, 20px wide, runs from the top of the sign down to the ground: the sign and the LED are mounted on it */
+  .pole { width: 20px; height: 190px; margin: 0 auto; }
+  .stop::before {
+    content: ""; position: absolute; top: 12px; bottom: 0; left: 50%; width: 20px; transform: translateX(-50%);
+    background: linear-gradient(90deg, #4a4e55, #c4c8ce 45%, #8a8f96 70%, #4a4e55);
+  }
+  .sign, .led { position: relative; z-index: 1; }
 
   /* ---------- Light bottom half ---------- */
 
