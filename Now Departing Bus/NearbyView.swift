@@ -133,6 +133,7 @@ struct ArrivalRow: View {
     let group: ArrivalGroup
 
     @ObservedObject private var index = StopIndex.shared
+    @ObservedObject private var favorites = FavoritesStore.shared
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
@@ -148,6 +149,9 @@ struct ArrivalRow: View {
 
         return HStack(spacing: 12) {
             RouteBadge(routeID: group.routeID, style: display.isScheduled ? style.greyed() : style)
+                .favoriteBadge(favorites.contains(stopCode: group.stopCode, routeID: group.routeID,
+                                                  direction: group.direction),
+                               outlineColor: Color(white: 0.085), size: 11)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("To \(group.headsign)")

@@ -277,6 +277,7 @@ struct RouteTile: View {
     let openRoute: (BusRoute) -> Void
     let openCountdown: (CountdownTarget) -> Void
     @EnvironmentObject private var locationManager: LocationManager
+    @ObservedObject private var favorites = FavoritesStore.shared
 
     var body: some View {
         NavigationLink(value: route) {
@@ -284,6 +285,8 @@ struct RouteTile: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 40)
                 .background(RouteStyle.forType(route.type).color, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .favoriteBadge(favorites.favorites.contains { $0.routeID == route.id })
+                .accessibilityValue(favorites.favorites.contains { $0.routeID == route.id } ? "Favorite" : "")
         }
         .buttonStyle(.plain)
         .contextMenu {
