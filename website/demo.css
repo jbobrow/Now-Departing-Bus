@@ -1,13 +1,12 @@
 /* The app, running in an iPhone at actual size: 402 × 874 points, one CSS pixel to the point */
 
-/* In the hero, between the copy and the stop: it floats a little above the ground, as on nowdeparting.app */
-.demo { flex: 0 1 438px; min-width: 0; display: flex; justify-content: center; margin-bottom: 3rem; }
-@media (max-width: 1000px) { .demo { flex: none; width: 100%; margin-bottom: 0; } }
-.demo-fit { position: relative; width: 426px; height: 898px; }
+/* In the stage, as on nowdeparting.app: built at the app's point size, scaled to life size on a Mac (0.776) */
+.demo { position: absolute; left: 0; bottom: 56px; z-index: 3; --s: .776; width: calc(426px * var(--s)); height: calc(898px * var(--s)); }
+@media (max-width: 640px) { .demo { --s: .6; left: 8px; bottom: 36px; } }
 .iphone {
   position: absolute; top: 0; left: 0; width: 426px; height: 898px; padding: 12px; border-radius: 68px;
-  background: #0d0d0e; transform-origin: 0 0;
-  box-shadow: 0 0 0 1.5px #8d8a84, 0 0 0 4px #4a4845, inset 0 0 0 1px #2a2a2c, 0 30px 80px -20px rgba(255,255,255,.08);
+  background: #0d0d0e; transform-origin: 0 0; transform: scale(var(--s));
+  box-shadow: 0 0 0 1.5px #8d8a84, 0 0 0 4px #4a4845, inset 0 0 0 1px #2a2a2c, 0 50px 90px -30px rgba(0,0,0,.9);
 }
 /* Action button and volume on the left, the side button on the right */
 .iphone i.btn { position: absolute; width: 4px; border-radius: 2px; background: linear-gradient(90deg, #3e3c39, #8d8a84); }
@@ -22,7 +21,7 @@
   --card: #1c1c1c; --card2: #161616; --sep: rgba(84,84,88,.6); --dim: rgba(235,235,245,.6);
   position: relative; width: 402px; height: 874px; border-radius: 56px; overflow: hidden; background: #000; color: #fff;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  font-size: 17px; line-height: 1.25; letter-spacing: -.2px; -webkit-font-smoothing: antialiased; user-select: none;
+  font-size: 17px; line-height: 1.25; letter-spacing: -.2px; text-align: left; -webkit-font-smoothing: antialiased; user-select: none;
   isolation: isolate; contain: paint;
 }
 .screen * { box-sizing: border-box; }
