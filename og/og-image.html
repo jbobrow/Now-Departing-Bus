@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Source for website/og-image.png: the site hero at 1200x630, a copy of website/index.html with the og style at the end.
+     Render with og/render.sh (on a Mac, for Helvetica Neue and SF). After re-rendering, bump ?v= on the og:image tags. -->
+<base href="../website/">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Now Departing: NYC Bus</title>
+<meta name="description" content="Live NYC bus countdowns on your iPhone, Home Screen, Lock Screen and Apple Watch. Try the beta on TestFlight.">
+<!-- The link preview, as on nowdeparting.app: og/og-image.html rendered by og/render.sh. Bump ?v= after re-rendering -->
+<meta property="og:title" content="Now Departing: NYC Bus - Live NYC bus countdowns">
+<meta property="og:description" content="Now Departing: NYC Bus puts live NYC bus countdowns on your iPhone, Home Screen, Lock Screen and Apple Watch.">
+<meta property="og:image" content="https://nycbus.jonbobrow.com/og-image.png?v=1">
+<meta property="og:image:width" content="2400">
+<meta property="og:image:height" content="1260">
+<meta property="og:image:alt" content="Now Departing: NYC Bus. Know when your bus is coming. That's it. The app on iPhone beside a New York bus stop sign.">
+<meta property="og:url" content="https://nycbus.jonbobrow.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Now Departing: NYC Bus">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Now Departing: NYC Bus - Live NYC bus countdowns">
+<meta name="twitter:description" content="Now Departing: NYC Bus puts live NYC bus countdowns on your iPhone, Home Screen, Lock Screen and Apple Watch.">
+<meta name="twitter:image" content="https://nycbus.jonbobrow.com/og-image.png?v=1">
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap" rel="stylesheet">
+<link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="demo.css">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --hn: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --local: #2F6FE4; --sbs: #0AA0E0; --limited: #E0312F; --express: #119A55; --rush: #F08A00;
+    --accent: var(--local);
+  }
+  html, body { background: #000; }
+  body { color: #fff; font-family: var(--hn); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; }
+
+  /* ---------- Black top ---------- */
+
+  .top { display: flex; justify-content: center; padding: 4.5rem 1rem 0; }
+  /* As on nowdeparting.app: the copy on the left, a 560 x 800 stage on the right with the phone and the stop */
+  .hero { width: 100%; max-width: 1120px; display: flex; align-items: center; justify-content: space-between; gap: 3rem; }
+  .copy { flex: 1 1 420px; display: flex; flex-direction: column; gap: 2rem; }
+  .title { font-size: 6rem; line-height: .95; font-weight: bold; letter-spacing: -.125rem; white-space: nowrap; }
+  .title .kern-rt { letter-spacing: .02em; }
+  /* Bus rides as a superscript: its top meets Departing's cap height, tucked in close to the g */
+  .title .bus {
+    display: inline-flex; align-items: center; position: relative; top: -1.2em; margin-left: .12em;
+    font-size: .34em; height: 1.36em; padding: 0 .4em; border-radius: .32em; background: var(--accent);
+    letter-spacing: -.01em; line-height: 1; transition: background .4s;
+  }
+  .tagline { font-size: 1.875rem; line-height: 1.3; }
+  .blurb { font-size: 1.0625rem; line-height: 1.5; color: #a1a1a6; max-width: 26rem; }
+  /* The beta, as on the Sonos widget's site: a white pill with the Apple logo */
+  .download {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: 8px;
+    padding: 14px 26px; border-radius: 999px; background: #fff; color: #000;
+    font-size: 17px; font-weight: 700; text-decoration: none; transition: transform .15s ease;
+  }
+  .download svg { flex: none; margin-top: -2px; }
+  a.download:hover { transform: scale(1.04); }
+  a.download:active { transform: scale(.97); }
+
+  .stage { position: relative; width: 560px; height: 800px; flex-shrink: 0; }
+
+  /* The stop, after a real New York one: the disc, NO STANDING, route plates beside the pole and where
+     they go, and a Bus Time countdown. Its pole stands where the black meets the light. */
+  .stop {
+    position: absolute; right: -78px; top: 232px; bottom: 0; width: 270px; cursor: pointer; user-select: none;
+    -webkit-tap-highlight-color: transparent; transform-origin: 50% 100%;
+  }
+  .stop:focus-visible { outline: 2px solid #fff; outline-offset: 8px; border-radius: 14px; }
+  .stop .pole {
+    position: absolute; top: 150px; bottom: 0; left: 98px; width: 16px;
+    background: linear-gradient(90deg, #22412d, #4f7f5c 40%, #3a6447 65%, #1d3626);
+  }
+  .stop .cap { position: absolute; top: 148px; left: 95px; width: 22px; height: 20px; border-radius: 9px 9px 3px 3px; background: linear-gradient(90deg, #b8423b, #ec7a6d 45%, #c9534a); z-index: 1; }
+  .stop .disc { position: absolute; top: 0; left: 31px; width: 150px; height: 158px; z-index: 2; }
+  .blade {
+    position: absolute; top: 166px; left: 0; right: 0; z-index: 1;
+    transform: perspective(1100px) rotateY(-14deg); transform-origin: 106px 0;
+  }
+  .plates { display: grid; grid-template-columns: 94px 148px; column-gap: 18px; row-gap: 2px; }
+  .plate {
+    height: 38px; background: var(--c); color: #fff; display: flex; align-items: center;
+    font-weight: bold; transition: background .4s; box-shadow: inset 0 -1px rgba(0,0,0,.18);
+  }
+  .plate.route { justify-content: center; gap: 3px; font-size: 25px; letter-spacing: -.03em; }
+  .plate.route small { font-size: 9px; letter-spacing: .04em; writing-mode: vertical-rl; transform: rotate(180deg); }
+  .plate.route b { background: #fff; color: var(--c); font-size: 13px; line-height: 1; padding: 2px 3px; border-radius: 2px; margin-left: 1px; }
+  .plate.dest { padding: 0 9px; font-size: 14px; line-height: 1.1; letter-spacing: -.01em; }
+  .plate.where { grid-column: 2; height: 46px; background: #f4f3ee; color: #111; border-top: 4px solid #111; font-size: 14px; }
+  .led {
+    margin: 12px 0 0 26px; width: 216px; background: #0b0b0c; box-shadow: inset 0 0 0 1px #2a2a2d; border-radius: 8px; padding: 9px 12px;
+    font: 14px/1 "Silkscreen", ui-monospace, Menlo, monospace; color: #FFB000; display: flex; justify-content: space-between; gap: 10px;
+    white-space: nowrap; overflow: hidden;
+  }
+
+  /* ---------- Light bottom half ---------- */
+
+  .light { background: #F4F2EC; color: #1c1c1e; padding: 5rem 1rem 2.5rem; display: flex; flex-direction: column; align-items: center; }
+  .hint { font-size: 13px; color: #8e8e93; margin-bottom: 3.5rem; text-align: center; }
+
+  .features { width: 100%; max-width: 1120px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+  .feature { position: relative; aspect-ratio: 1; border-radius: 28px; overflow: hidden; background: #000; color: #fff; }
+  .art { position: absolute; inset: 0 0 92px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .caption { position: absolute; top: calc(100% - 92px); left: 1.5rem; right: 1.5rem; }
+  .feature h2 { font-size: 1.25rem; }
+  .feature p { margin-top: .25rem; font-size: .9375rem; line-height: 1.35; color: #a1a1a6; }
+  .mini { display: inline-flex; align-items: center; height: 40px; padding: 0 11px; border-radius: 10px; background: var(--local); font-weight: bold; font-size: 22px; }
+  .big { font-size: 34px; font-weight: bold; white-space: nowrap; }
+  .pill { display: flex; align-items: center; gap: 10px; background: #1c1c1e; border-radius: 22px; padding: 12px 16px; font-weight: bold; font-size: 17px; }
+  .bar { width: 150px; height: 6px; border-radius: 3px; background: #333; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 70%; background: #FFC53D; border-radius: 3px; }
+  .watch { width: 92px; height: 112px; border-radius: 26px; background: #1c1c1e; box-shadow: 0 0 0 4px #2c2c2e; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  .watch .mini { height: 28px; font-size: 15px; border-radius: 7px; padding: 0 8px; }
+
+  footer { margin-top: 3rem; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 14px; color: #6e6e73; text-align: center; }
+  .links { display: flex; gap: 22px; }
+  footer a { color: inherit; text-decoration: none; }
+  footer a:hover { color: #1c1c1e; }
+  .by-jon { display: inline-block; margin-top: 6px; transition: color .15s; }
+  .by-jon:hover { color: #1c1c1e; }
+  .by-jon svg { display: block; width: 150px; height: auto; }
+
+  /* Stacked and centered, as on nowdeparting.app (a little sooner, since the stop stands further out) */
+  @media (max-width: 1200px) {
+    .hero { flex-direction: column; align-items: center; text-align: center; }
+    .copy { flex: none; align-items: center; }
+    .download { align-self: center; }
+  }
+  @media (max-width: 1080px) {
+    .features { max-width: 640px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .top { padding-top: 2.5rem; }
+    .light { padding-top: 3rem; }
+    .title { font-size: 3.4rem; letter-spacing: -.06rem; }
+    .tagline { font-size: 1.3rem; }
+    .stage { width: 340px; height: 620px; }
+    .stop { transform: scale(.66); transform-origin: 100% 100%; right: -32px; top: auto; height: 560px; }
+  }
+  @media (max-width: 560px) {
+    .features { max-width: 300px; grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<style id="og">
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  .light { display: none !important; }
+  .top { padding: 0; height: 630px; }
+  /* 1200px wide is where the site stacks: keep the desktop row */
+  .hero { max-width: none; height: 630px; padding-left: 88px; gap: 0; justify-content: flex-start; flex-direction: row; align-items: center; text-align: left; }
+  .copy { flex: 0 0 auto; width: 612px; gap: 1.75rem; align-items: flex-start; }
+  .title { font-size: 98px; letter-spacing: -.13rem; }
+  .tagline { font-size: 32px; }
+  .blurb { font-size: 22px; color: #98989f; max-width: none; }
+  .download { display: none; }
+  .og-sig { display: block; width: 210px; height: auto; margin-top: .25rem; color: #d1d1d6; }
+  .stage { flex: 0 0 auto; width: 500px; height: 630px; align-self: stretch; }
+  .demo { left: 14px; top: 70px; bottom: auto; --s: .76; }
+  .stop { right: 2px; top: 226px; bottom: -80px; transform: scale(.88); transform-origin: 100% 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="hero">
+      <div class="copy">
+        <h1 class="title">Now<br>Depa<span class="kern-rt">r</span>ting<span class="bus">Bus</span></h1>
+        <p class="tagline">Know when your bus is coming.<br>That's it.</p>
+        <p class="blurb">Now in beta for iPhone and Apple Watch</p>
+        <!-- The same signature as the site footer, as the other apps' previews sign off -->
+        <svg class="og-sig" aria-label="App by Jon Bobrow" viewBox="0 0 3087.29 681.93" fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1610.11,335.11c0,17.82,19.8,77.22,3.96,110.89M15,537.47C23.66,136.35,107.34,18.04,136.2,15.15c28.86-2.89,86.57,31.74,86.57,484.8M80.58,356.55c65.34-37.62,178.21-25.74,178.21-25.74M320.17,330.81c81.18-15.84,176.23,73.26,47.52,142.57M466.7,328.83c81.18-15.84,160.39,71.28,67.32,134.65M353.83,396.15c-5.94,104.95,29.7,241.57,29.7,241.57M490.46,378.33c-5.94,104.95,13.86,211.87,13.86,211.87M788.37,148.98c-11.88,49.5-26.16,130.64-33.66,199.99-7.92,73.26,38.68,123.77,86.2,90.1s12.8-101.98-40.66-98.06M923.02,537.08c-35.64,27.72-53.4,109.67,2.96,126.69,69.81,21.08,80.2-67.28,76.24-138.57s-19.8-194.05-19.8-194.05M982.42,331.15c1.98,75.24-9.9,118.81-51.48,110.89s-31.68-85.14-23.76-128.71M1388.34,55.92c29.7,142.57,55.95,373.41-47.52,407.9-71.28,23.76-100.98-51.48-93.06-83.16M1507.15,321.25c-45.54-3.96-56.51,138.61,9.9,138.61,73.26,0,47.85-133.59-9.9-138.61ZM2225.92,343.03c-72.62,9.68-56.39,142.67,9.9,138.61,97.02-5.94,49.5-146.53-9.9-138.61ZM2686.12,343.13c-64.18-8.02-87.35,95.19-26.56,112.77,66.28,19.16,73.26-106.93,26.56-112.77ZM1614.07,445.99c19.8-85.14,41.58-116.83,55.44-116.83s37.62,108.91,73.26,128.71M1934.85,172.74c47.52-45.54,186.13-25.74,194.05,33.66,7.92,59.4-39.6,97.02-37.62,122.77s56.36,69.3,38.54,120.79-66.26,57.42-137.55,25.74M2002.17,198.48c-5.94,47.52-1.98,209.89,7.92,241.57M2352.65,182.64c-7.92,55.44-9.84,280.18,67.32,277.21,51.48-1.98,57.42-116.83-17.82-122.77M2590.26,305.41c-35.64,13.86-59.4,27.56-59.4,134.65,0,9.9-15.84-93.06-19.8-116.83M2881.33,392.53s-9.9,67.32,39.6,65.34c69.28-2.77,130.89-59.33,148.51-138.61,15.84-71.28-39.6-83.16-39.6-83.16M2778.37,360.85c-7.92,49.5-1.85,92.77,17.82,95.04,51.48,5.94,85.14-63.36,85.14-63.36"/></svg>
+        <!-- The beta, until the app is on the App Store. Then link https://apps.apple.com/app/idXXXXXXXXXX and say "Download for iPhone". -->
+        <a class="download" href="https://testflight.apple.com/join/HBRVrEvh">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+          Try the beta on TestFlight
+        </a>
+      </div>
+
+      <div class="stage">
+        <div class="stop" id="stop" tabindex="0" role="button" aria-label="A bus stop sign. Tap to see another kind of stop.">
+          <div class="pole"></div><div class="cap"></div>
+          <svg class="disc" viewBox="0 0 200 210" aria-hidden="true">
+            <circle cx="100" cy="100" r="96" fill="#1f5fcf" stroke="#4aa38e" stroke-width="7"/>
+            <path d="M14 140 Q100 128 186 140 A96 96 0 0 1 14 140Z" fill="#e2474a" stroke="#e2474a" stroke-width="7" stroke-linejoin="round"/>
+            <path id="nsArc" d="M38 160 Q100 192 162 160" fill="none"/>
+            <text font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="bold" font-size="17" fill="#fff" letter-spacing=".5" text-anchor="middle"><textPath href="#nsArc" startOffset="50%">NO STANDING</textPath></text>
+            <g fill="#fff">
+              <rect x="76" y="30" width="50" height="58" rx="9"/>
+              <rect x="80" y="90" width="8" height="8" rx="1.5"/><rect x="114" y="90" width="8" height="8" rx="1.5"/>
+            </g>
+            <rect x="80.5" y="38" width="41" height="24" rx="3" fill="#1f5fcf"/>
+            <rect x="85" y="33" width="32" height="2.6" rx="1.3" fill="#1f5fcf"/>
+            <circle cx="84" cy="76" r="3.6" fill="#1f5fcf"/><circle cx="118" cy="76" r="3.6" fill="#1f5fcf"/>
+            <path d="M74 112h48" stroke="#fff" stroke-width="4"/><path d="M120 105.5l11 6.5-11 6.5z" fill="#fff"/>
+            <g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="49" cy="80" r="8"/><path d="M50 63v11h9l3.5 9"/>
+            </g>
+            <circle cx="50" cy="58" r="3" fill="#fff"/>
+          </svg>
+          <div class="blade">
+            <div class="plates" id="plates"></div>
+            <div class="led" aria-live="polite"><span id="next"></span><span id="mins"></span></div>
+          </div>
+        </div>
+        <!-- The app itself, on a loop (demo.js), at the size nowdeparting.app shows its phone -->
+        <section class="demo" id="demo" aria-label="The app: Nearby, a countdown, Wait for bus, I'm on this bus, Routes and Favorites"></section>
+      </div>
+    </div>
+  </div>
+
+  <div class="light">
+    <p class="hint">New York has five kinds of bus stop. The app knows them all.</p>
+
+    <section class="features" aria-label="Features">
+      <div class="feature">
+        <div class="art"><span class="mini">M15</span><span class="big">4 min</span></div>
+        <div class="caption"><h2>Nearby</h2><p>Every bus at the stops around you, on your side of the street.</p></div>
+      </div>
+      <div class="feature">
+        <div class="art"><div class="pill"><span class="mini" style="height:28px;font-size:15px;border-radius:7px;padding:0 8px">M15</span>2 stops away</div></div>
+        <div class="caption"><h2>Wait for bus</h2><p>Follow it on the Lock Screen and in the Dynamic Island.</p></div>
+      </div>
+      <div class="feature">
+        <div class="art" style="flex-direction:column;gap:12px"><span class="big" style="color:#FFC53D">Next stop</span><div class="bar"><i></i></div></div>
+        <div class="caption"><h2>I'm on this bus</h2><p>Counts the stops to yours and taps you one before.</p></div>
+      </div>
+      <div class="feature">
+        <div class="art"><div class="watch"><span class="mini">B44<b style="background:#fff;color:var(--sbs);font-size:10px;padding:1px 3px;border-radius:2px;margin-left:3px">+</b></span><span style="font-weight:bold;font-size:22px">6 min</span></div></div>
+        <div class="caption"><h2>Widgets and Watch</h2><p>Your favorite buses on your Home Screen and wrist.</p></div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="links">
+        <a href="privacy.html">Privacy policy</a>
+        <a href="support.html">Support</a>
+      </div>
+      <a class="by-jon" href="https://apps.jonbobrow.com" aria-label="App by Jon Bobrow"><svg viewBox="0 0 3087.29 681.93" fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1610.11,335.11c0,17.82,19.8,77.22,3.96,110.89M15,537.47C23.66,136.35,107.34,18.04,136.2,15.15c28.86-2.89,86.57,31.74,86.57,484.8M80.58,356.55c65.34-37.62,178.21-25.74,178.21-25.74M320.17,330.81c81.18-15.84,176.23,73.26,47.52,142.57M466.7,328.83c81.18-15.84,160.39,71.28,67.32,134.65M353.83,396.15c-5.94,104.95,29.7,241.57,29.7,241.57M490.46,378.33c-5.94,104.95,13.86,211.87,13.86,211.87M788.37,148.98c-11.88,49.5-26.16,130.64-33.66,199.99-7.92,73.26,38.68,123.77,86.2,90.1s12.8-101.98-40.66-98.06M923.02,537.08c-35.64,27.72-53.4,109.67,2.96,126.69,69.81,21.08,80.2-67.28,76.24-138.57s-19.8-194.05-19.8-194.05M982.42,331.15c1.98,75.24-9.9,118.81-51.48,110.89s-31.68-85.14-23.76-128.71M1388.34,55.92c29.7,142.57,55.95,373.41-47.52,407.9-71.28,23.76-100.98-51.48-93.06-83.16M1507.15,321.25c-45.54-3.96-56.51,138.61,9.9,138.61,73.26,0,47.85-133.59-9.9-138.61ZM2225.92,343.03c-72.62,9.68-56.39,142.67,9.9,138.61,97.02-5.94,49.5-146.53-9.9-138.61ZM2686.12,343.13c-64.18-8.02-87.35,95.19-26.56,112.77,66.28,19.16,73.26-106.93,26.56-112.77ZM1614.07,445.99c19.8-85.14,41.58-116.83,55.44-116.83s37.62,108.91,73.26,128.71M1934.85,172.74c47.52-45.54,186.13-25.74,194.05,33.66,7.92,59.4-39.6,97.02-37.62,122.77s56.36,69.3,38.54,120.79-66.26,57.42-137.55,25.74M2002.17,198.48c-5.94,47.52-1.98,209.89,7.92,241.57M2352.65,182.64c-7.92,55.44-9.84,280.18,67.32,277.21,51.48-1.98,57.42-116.83-17.82-122.77M2590.26,305.41c-35.64,13.86-59.4,27.56-59.4,134.65,0,9.9-15.84-93.06-19.8-116.83M2881.33,392.53s-9.9,67.32,39.6,65.34c69.28-2.77,130.89-59.33,148.51-138.61,15.84-71.28-39.6-83.16-39.6-83.16M2778.37,360.85c-7.92,49.5-1.85,92.77,17.82,95.04,51.48,5.94,85.14-63.36,85.14-63.36"/></svg></a>
+      <p>Data from <a href="https://bustime.mta.info">MTA Bus Time</a></p>
+    </footer>
+  </div>
+</main>
+
+<script>
+  // New York's kinds of bus stop: each with its sign colour, real routes of that kind, and a bus on its way
+  // New York's kinds of bus stop: each with its colour, real routes of that kind and where they go, and a bus on its way
+  const stops = [
+    { color: "--local", where: "1 Av & E 14 St", next: "M15 E HARLEM",
+      routes: [["M15", "", "East Harlem"], ["M101", "", "Washington Hts"], ["M103", "", "Harlem"]] },
+    { color: "--sbs", where: "Pay at the pole before you board", next: "M15+ S FERRY",
+      routes: [["M15", "+", "South Ferry"], ["M14A", "+", "Abingdon Sq"], ["M14D", "+", "Chelsea Piers"]] },
+    { color: "--limited", where: "Flatbush Av & Utica Av", next: "B41 DT BKLYN",
+      routes: [["B41", "LTD", "Downtown Brooklyn"], ["B103", "LTD", "Downtown Brooklyn"], ["Q113", "LTD", "Far Rockaway"]] },
+    { color: "--express", where: "Hylan Blvd & Richmond Av", next: "X17 MIDTOWN",
+      routes: [["X17", "", "Midtown"], ["SIM1C", "", "Midtown"], ["SIM4C", "", "Midtown"], ["SIM15", "", "Lower Manhattan"]] },
+    { color: "--rush", where: "Rush hours only", next: "Q114 FAR RKWY",
+      routes: [["Q114", "RUSH", "Far Rockaway"], ["Q111", "RUSH", "Jamaica"]] },
+  ];
+  const $ = id => document.getElementById(id);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let i = 0, mins = 0, timer;
+
+  function show(n) {
+    i = (n + stops.length) % stops.length;
+    const s = stops[i];
+    document.documentElement.style.setProperty("--accent", `var(${s.color})`);
+    const tag = t => t === "+" ? "<b>+</b>" : t ? `<small>${t}</small>` : "";
+    $("plates").innerHTML = s.routes.map(([r, t, to]) =>
+      `<span class="plate route" style="--c:var(${s.color})">${r}${tag(t)}</span><span class="plate dest" style="--c:var(${s.color})">${to}</span>`).join("")
+      + `<span class="plate dest where">${s.where}</span>`;
+    $("next").textContent = s.next;
+    mins = 3 + ((i * 3 + 2) % 7);
+    $("mins").textContent = `${mins} MIN`;
+  }
+
+  // The countdown ticks down; when its bus arrives, the next kind of stop comes along
+  function tick() {
+    mins -= 1;
+    if (mins <= 0) { $("mins").textContent = "NOW"; clearInterval(timer); setTimeout(() => { show(i + 1); restart(); }, 1800); return; }
+    $("mins").textContent = `${mins} MIN`;
+  }
+  function restart() { clearInterval(timer); if (!calm) timer = setInterval(tick, 1600); }
+
+  $("stop").addEventListener("click", () => { show(i + 1); restart(); });
+  $("stop").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(i + 1); restart(); } });
+  show(0);
+  restart();
+</script>
+<script src="demo.js" defer></script>
+</body>
+</html>
