@@ -20,6 +20,7 @@ struct RideScreen: View {
     @ObservedObject private var rides = RideTracker.shared
     @ObservedObject private var index = StopIndex.shared
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The stop tapped to get off at instead
     @State private var changing: BusStop?
     @State private var showsPassed = false
@@ -47,23 +48,36 @@ struct RideScreen: View {
 
     private func content(_ ride: RideTracker.Ride, arrived: Bool) -> some View {
         let style = index.style(for: ride.routeID)
+        // The ride stays put and only the stops scroll, except with the largest
+        // text, where a fixed header would leave no room for the stops
+        let pinned = !typeSize.isAccessibilitySize
         return VStack(spacing: 0) {
             topBar(arrived: arrived)
+            if pinned {
+                header(ride, style: style, arrived: arrived)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .padding(.bottom, 12)
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        header(ride, style: style, arrived: arrived)
-                            .padding(.horizontal, 20)
-                            .padding(.top, 4)
+                        if !pinned {
+                            header(ride, style: style, arrived: arrived)
+                                .padding(.horizontal, 20)
+                                .padding(.top, 4)
+                                .padding(.bottom, 12)
+                        }
                         stops(ride, style: style, arrived: arrived)
-                            .padding(.top, 24)
+                            .padding(.top, 12)
                             .padding(.horizontal, 12)
                     }
                     .padding(.bottom, 40)
                 }
-                .onAppear { proxy.scrollTo("bus", anchor: UnitPoint(x: 0.5, y: 0.3)) }
+                .topScrollFade(height: 12)
+                .onAppear { proxy.scrollTo("bus", anchor: UnitPoint(x: 0.5, y: 0.15)) }
                 .onChange(of: ride.reached) { _, _ in
-                    withMotion { proxy.scrollTo("bus", anchor: UnitPoint(x: 0.5, y: 0.3)) }
+                    withMotion { proxy.scrollTo("bus", anchor: UnitPoint(x: 0.5, y: 0.15)) }
                 }
             }
         }
