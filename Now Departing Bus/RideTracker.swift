@@ -6,7 +6,8 @@
 //  location. Your position is matched along the route's stops in order, only
 //  ever forwards, so GPS wobble near a stop can't make the count go back up.
 //  One stop before yours you get a time-sensitive notification; at yours the
-//  ride ends. Location runs in the background through a background activity
+//  ride ends. While you ride, Bus Time is asked every 30 seconds when your bus
+//  reaches your stop, for the ride screen's arrival time. Location runs in the background through a background activity
 //  session, so only When In Use permission is needed, and iOS shows the blue
 //  location indicator while it runs.
 //
@@ -32,35 +33,91 @@ final class RideTracker: NSObject, ObservableObject {
         let routeType: RouteType?
         let direction: Int
         let headsign: String
-        /// From where you got on to where you get off, in order
-        let stops: [BusStop]
+        /// From where you got on to the end of the line, in order
+        let line: [BusStop]
+        /// Where you get off, as an index into `line`
+        var destinationIndex: Int
         /// The furthest stop reached: 0 is where you got on
         var reached = 0
         let startedAt = Date()
         var notified = false
+        /// Distance along the line to each stop, and to the bus's last known place, in metres
+        var along: [Double] = []
+        var position: Double = 0
+        /// The bus you're on, once Bus Time has matched it
+        var vehicle: String?
+        /// When Bus Time expects the bus at your stop, and when it said so
+        var eta: Date?
+        var etaUpdated: Date?
 
-        var destination: BusStop { stops[stops.count - 1] }
-        var stopsLeft: Int { stops.count - 1 - reached }
-        var nextStop: BusStop? { reached + 1 < stops.count ? stops[reached + 1] : nil }
+        init(routeID: String, routeType: RouteType?, direction: Int, headsign: String,
+             line: [BusStop], destinationIndex: Int, reached: Int = 0, vehicle: String? = nil) {
+            self.routeID = routeID
+            self.routeType = routeType
+            self.direction = direction
+            self.headsign = headsign
+            self.line = line
+            self.destinationIndex = destinationIndex
+            self.reached = reached
+            self.vehicle = vehicle
+            along = [0]
+            for i in line.indices.dropFirst() {
+                along.append(along[i - 1] + line[i - 1].location.distance(from: line[i].location))
+            }
+            position = along[reached]
+        }
+
+        /// A ride that ends at the last of `stops`
+        init(routeID: String, routeType: RouteType?, direction: Int, headsign: String,
+             stops: [BusStop], reached: Int = 0) {
+            self.init(routeID: routeID, routeType: routeType, direction: direction, headsign: headsign,
+                      line: stops, destinationIndex: stops.count - 1, reached: reached)
+        }
+
+        /// From where you got on to where you get off
+        var stops: [BusStop] { Array(line[0...destinationIndex]) }
+        var destination: BusStop { line[destinationIndex] }
+        var stopsLeft: Int { destinationIndex - reached }
+        var nextStop: BusStop? { reached < destinationIndex ? line[reached + 1] : nil }
+        /// Rides to the end of the line until you pick a stop
+        var isToEndOfLine: Bool { destinationIndex == line.count - 1 }
+
+        /// When the bus should reach a stop: Bus Time's time for yours, shared out
+        /// over the stops before it by distance
+        func eta(at index: Int, now: Date = Date()) -> Date? {
+            guard let eta, index > reached, index <= destinationIndex, along.count == line.count else { return nil }
+            if index == destinationIndex { return eta }
+            let left = along[destinationIndex] - position
+            guard left > 0 else { return nil }
+            let share = max(0, min(1, (along[index] - position) / left))
+            return now.addingTimeInterval(max(0, eta.timeIntervalSince(now)) * share)
+        }
 
         static func == (a: Ride, b: Ride) -> Bool {
             a.routeID == b.routeID && a.direction == b.direction && a.reached == b.reached
-                && a.stops.map(\.code) == b.stops.map(\.code) && a.notified == b.notified
+                && a.destinationIndex == b.destinationIndex && a.line.map(\.code) == b.line.map(\.code)
+                && a.notified == b.notified && a.eta == b.eta && a.vehicle == b.vehicle
         }
     }
 
     @Published private(set) var ride: Ride?
+    /// The ride that just reached your stop, so the ride screen can say so before it closes
+    @Published private(set) var arrived: Ride?
+    /// The full ride screen is up. It opens when a ride starts, and the bar over the tabs brings it back.
+    @Published var showsRideScreen = false
 
     private let manager = CLLocationManager()
     private var session: CLBackgroundActivitySession?
     private var activity: Activity<BusActivityAttributes>?
     private var timeout: Task<Void, Never>?
     private var watcher: Task<Void, Never>?
+    private var etaLoop: Task<Void, Never>?
     /// Last time a stop was reached, and since when good fixes have been off the route
     private var progressAt = Date()
     private var offRouteSince: Date?
-    /// Distance along the route to each stop, in metres
-    private var along: [Double] = []
+    /// No good fix yet: the first one may match anywhere along the line, so a ride
+    /// started a few stops late still finds its place
+    private var located = false
 
     static let maxDuration: TimeInterval = 90 * 60
     /// No new stop for this long, or off the route for this long, and the ride ends
@@ -69,6 +126,8 @@ final class RideTracker: NSObject, ObservableObject {
     /// How close counts as at a stop, and how far a fix may sit off the route
     static let atStop: CLLocationDistance = 60
     static let offRoute: CLLocationDistance = 150
+    /// How often to ask Bus Time when the bus will reach your stop
+    static let etaInterval: TimeInterval = 30
 
     private override init() {
         super.init()
@@ -101,29 +160,44 @@ final class RideTracker: NSObject, ObservableObject {
         BusConfiguration.defaults.string(forKey: destinationKey(routeID, direction))
     }
 
+    /// Where a ride from `boarding` would get off by default: the last stop used on
+    /// this route and direction when it's still ahead, otherwise nil (the end of the line)
+    static func defaultDestination(route: BusRoute, direction: RouteDirection, from boarding: String) -> String? {
+        guard let last = lastDestination(routeID: route.id, direction: direction.id),
+              let first = direction.stops.firstIndex(of: boarding),
+              let index = direction.stops.lastIndex(of: last), index > first else { return nil }
+        return last
+    }
+
     // MARK: - Starting and ending
 
-    /// Start riding from one stop to a later one on the same direction of a route
-    func start(route: BusRoute, direction: RouteDirection, from boarding: String, to destination: String) {
+    /// Start riding from one stop to a later one on the same direction of a route. With no
+    /// destination the ride runs to the end of the line until you pick a stop on the ride screen.
+    func start(route: BusRoute, direction: RouteDirection, from boarding: String, to destination: String?,
+               vehicle: String? = nil) {
         let index = StopIndex.shared
-        guard let first = direction.stops.firstIndex(of: boarding),
-              let last = direction.stops.lastIndex(of: destination), last > first else { return }
-        let stops = direction.stops[first...last].compactMap { index.stop($0) }
-        guard stops.count == last - first + 1 else { return }
+        guard let first = direction.stops.firstIndex(of: boarding), first < direction.stops.count - 1 else { return }
+        let line = direction.stops[first...].compactMap { index.stop($0) }
+        guard line.count >= 2 else { return }
+        let destinationIndex = destination.flatMap { code in
+            line.lastIndex(where: { $0.code == code }).flatMap { $0 > 0 ? $0 : nil }
+        } ?? line.count - 1
 
         end()
         BusActivityManager.shared.stop()
-        BusConfiguration.defaults.set(destination, forKey: Self.destinationKey(route.id, direction.id))
-
-        along = [0]
-        for i in 1..<stops.count {
-            along.append(along[i - 1] + stops[i - 1].location.distance(from: stops[i].location))
+        if destination != nil {
+            BusConfiguration.defaults.set(line[destinationIndex].code, forKey: Self.destinationKey(route.id, direction.id))
         }
+
         let ride = Ride(routeID: route.id, routeType: route.type, direction: direction.id,
-                        headsign: direction.displayHeadsign, stops: stops)
+                        headsign: direction.displayHeadsign, line: line, destinationIndex: destinationIndex,
+                        vehicle: vehicle)
         self.ride = ride
+        arrived = nil
+        showsRideScreen = true
         progressAt = Date()
         offRouteSince = nil
+        located = false
 
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
 
@@ -134,22 +208,7 @@ final class RideTracker: NSObject, ObservableObject {
         setAccuracy(for: ride)
         manager.startUpdatingLocation()
 
-        let attributes = BusActivityAttributes(
-            routeID: route.id,
-            routeType: route.type.rawValue,
-            headsign: direction.displayHeadsign,
-            stopName: stops[0].name,
-            stopCode: stops[0].code,
-            direction: direction.id,
-            destinationName: ride.destination.name,
-            destinationCode: ride.destination.code
-        )
-        activity = try? Activity.request(
-            attributes: attributes,
-            content: ActivityContent(state: state(for: ride), staleDate: nil),
-            pushType: nil
-        )
-        if let activity { watch(activity) }
+        startActivity(for: ride)
 
         // Check once a minute that the ride is still going somewhere
         timeout?.cancel()
@@ -166,6 +225,60 @@ final class RideTracker: NSObject, ObservableObject {
                 }
             }
         }
+
+        // And keep the time to your stop fresh
+        etaLoop?.cancel()
+        etaLoop = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refreshETA()
+                try? await Task.sleep(nanoseconds: UInt64(Self.etaInterval * 1_000_000_000))
+            }
+        }
+    }
+
+    /// Get off somewhere else: any stop still ahead. The Live Activity names the
+    /// destination, which can't change, so it starts over with the new one.
+    func changeDestination(to code: String) {
+        guard var ride, let index = ride.line.lastIndex(where: { $0.code == code }),
+              index > ride.reached, index != ride.destinationIndex else { return }
+        ride.destinationIndex = index
+        ride.notified = false
+        ride.eta = nil
+        ride.etaUpdated = nil
+        BusConfiguration.defaults.set(code, forKey: Self.destinationKey(ride.routeID, ride.direction))
+        self.ride = ride
+        setAccuracy(for: ride)
+        if ride.stopsLeft == 1 {
+            self.ride?.notified = true
+            notifyGetOff(at: ride.destination)
+        }
+
+        let old = activity
+        watcher?.cancel()
+        watcher = nil
+        activity = nil
+        Task { await old?.end(nil, dismissalPolicy: .immediate) }
+        startActivity(for: self.ride ?? ride)
+        Task { await refreshETA() }
+    }
+
+    private func startActivity(for ride: Ride) {
+        let attributes = BusActivityAttributes(
+            routeID: ride.routeID,
+            routeType: ride.routeType?.rawValue,
+            headsign: ride.headsign,
+            stopName: ride.line[0].name,
+            stopCode: ride.line[0].code,
+            direction: ride.direction,
+            destinationName: ride.isToEndOfLine ? "End of the line" : ride.destination.name,
+            destinationCode: ride.destination.code
+        )
+        activity = try? Activity.request(
+            attributes: attributes,
+            content: ActivityContent(state: state(for: ride), staleDate: nil),
+            pushType: nil
+        )
+        if let activity { watch(activity) }
     }
 
     /// Ending the activity from outside the app (End, or a swipe) ends the ride
@@ -188,11 +301,14 @@ final class RideTracker: NSObject, ObservableObject {
         timeout = nil
         watcher?.cancel()
         watcher = nil
+        etaLoop?.cancel()
+        etaLoop = nil
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         session?.invalidate()
         session = nil
         ride = nil
+        if finalState == nil { showsRideScreen = false }
         let ending = Activity<BusActivityAttributes>.activities.filter { $0.attributes.isRide }
         activity = nil
         Task {
@@ -204,6 +320,45 @@ final class RideTracker: NSObject, ObservableObject {
                     await activity.end(nil, dismissalPolicy: .immediate)
                 }
             }
+        }
+    }
+
+    /// Close the ride screen after "You're here"
+    func dismissArrival() {
+        arrived = nil
+        showsRideScreen = false
+    }
+
+    // MARK: - Time to your stop
+
+    /// Ask Bus Time when your bus reaches your stop. It knows the bus by its number once
+    /// matched; until then, the bus as many stops back from your stop as you have left.
+    func refreshETA() async {
+        guard let asked = ride, asked.stopsLeft > 0 else { return }
+        guard let result = try? await BusTimeService.shared.arrivals(at: asked.destination.code, routes: [asked.routeID]),
+              var ride, ride.destination.code == asked.destination.code else { return }
+        let live = result.arrivals.filter {
+            $0.route == ride.routeID && ($0.direction == nil || $0.direction == ride.direction)
+                && $0.expected != nil
+        }
+        let mine: Arrival?
+        if let vehicle = ride.vehicle, let match = live.first(where: { $0.vehicle == vehicle }) {
+            mine = match
+        } else {
+            let close = live.compactMap { arrival -> (Arrival, Int)? in
+                guard let away = arrival.stopsAway else { return nil }
+                return (arrival, abs(away - ride.stopsLeft))
+            }
+            mine = close.filter { $0.1 <= 1 }.min(by: { $0.1 < $1.1 })?.0
+        }
+        guard let mine, let expected = mine.expected else { return }
+        ride.vehicle = mine.vehicle ?? ride.vehicle
+        ride.eta = expected
+        ride.etaUpdated = Date()
+        self.ride = ride
+        if let activity {
+            let next = state(for: ride)
+            Task { await activity.update(ActivityContent(state: next, staleDate: nil)) }
         }
     }
 
@@ -220,19 +375,20 @@ final class RideTracker: NSObject, ObservableObject {
         }
     }
 
-    /// How far along the route a fix is, or nil when it's nowhere near the next few stops
-    private func distanceAlong(_ location: CLLocation, from reached: Int, stops: [BusStop]) -> Double? {
+    /// How far along the route a fix is, or nil when it's nowhere near the stops ahead.
+    /// The first fix may land anywhere up to your stop; after that, the next few stops.
+    private func distanceAlong(_ location: CLLocation, ride: Ride) -> Double? {
+        let stops = ride.line, along = ride.along
         var best: (offset: Double, along: Double)?
-        let end = min(reached + 4, stops.count - 1)
-        guard reached < end else { return nil }
-        for i in reached..<end {
+        let end = located ? min(ride.reached + 4, ride.destinationIndex) : ride.destinationIndex
+        guard ride.reached < end else { return nil }
+        for i in ride.reached..<end {
             let a = stops[i].location, b = stops[i + 1].location
             // Project onto the segment on a local flat grid: fine over a few hundred metres
-            let ax = 0.0, ay = 0.0
             let (bx, by) = Self.offset(from: a, to: b)
             let (px, py) = Self.offset(from: a, to: location)
             let length2 = bx * bx + by * by
-            let t = length2 > 0 ? max(0, min(1, ((px - ax) * bx + (py - ay) * by) / length2)) : 0
+            let t = length2 > 0 ? max(0, min(1, (px * bx + py * by) / length2)) : 0
             let dx = px - t * bx, dy = py - t * by
             let offset = (dx * dx + dy * dy).squareRoot()
             if best == nil || offset < best!.offset {
@@ -253,24 +409,31 @@ final class RideTracker: NSObject, ObservableObject {
 
     fileprivate func process(_ location: CLLocation) {
         guard var ride, location.horizontalAccuracy >= 0, location.horizontalAccuracy < 100 else { return }
-        guard let position = distanceAlong(location, from: ride.reached, stops: ride.stops) else {
+        guard let position = distanceAlong(location, ride: ride) else {
             if offRouteSince == nil { offRouteSince = Date() }
             return
         }
         offRouteSince = nil
+        located = true
+        ride.position = max(ride.position, position)
 
         // The furthest stop within reach of where you are, never going back
         var reached = ride.reached
-        while reached + 1 < ride.stops.count, along[reached + 1] <= position + Self.atStop {
+        while reached < ride.destinationIndex, ride.along[reached + 1] <= position + Self.atStop {
             reached += 1
         }
-        guard reached != ride.reached else { return }
+        guard reached != ride.reached else {
+            self.ride = ride
+            return
+        }
         ride.reached = reached
         progressAt = Date()
 
         if ride.stopsLeft == 0 {
             let last = state(for: ride, phase: .arrived)
+            arrived = ride
             end(finalState: last)
+            Haptics.arrived()
             Task { @MainActor in ReviewMoments.rideCompleted() }
             return
         }
@@ -290,8 +453,9 @@ final class RideTracker: NSObject, ObservableObject {
         State(
             phase: phase ?? (ride.stopsLeft <= 1 ? .getOffNext : .riding),
             stopsLeft: ride.stopsLeft,
-            stopsTotal: ride.stops.count - 1,
+            stopsTotal: ride.destinationIndex,
             nextStop: ride.nextStop?.name,
+            eta: ride.eta,
             updated: Date(),
             started: ride.startedAt
         )

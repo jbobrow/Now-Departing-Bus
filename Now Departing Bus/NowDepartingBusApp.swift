@@ -32,7 +32,11 @@ struct NowDepartingBusApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 StopIndex.shared.refreshIfNeeded()
-                BusActivityManager.shared.endIfExpired()
+                // Back from the pocket: check on a bus being waited for, so if it came
+                // the app can offer to ride it
+                if !BusActivityManager.shared.endIfExpired() {
+                    Task { await BusActivityManager.shared.refresh() }
+                }
             }
         }
     }
@@ -48,6 +52,11 @@ struct ContentView: View {
     /// The last version whose What's New was shown (or that came with the walkthrough)
     @AppStorage("lastWhatsNewVersion") private var lastWhatsNewVersion = ""
     @State private var whatsNew: WhatsNew?
+    @ObservedObject private var rides = RideTracker.shared
+    @ObservedObject private var following = BusActivityManager.shared
+    /// The ride screen, a moment behind the tracker's wish so it never collides
+    /// with a sheet that's still closing (the stop picker)
+    @State private var showsRide = false
 
     var body: some View {
         // The bar takes its own space above the tabs, so nothing in them slides under it
@@ -56,8 +65,36 @@ struct ContentView: View {
             tabs
         }
         .background(Color.black.ignoresSafeArea())
+        .overlay {
+            // The bus you were waiting for is here
+            if let arrived = following.arrived {
+                RideThisBusPrompt(arrived: arrived) { following.arrived = nil }
+                    .id(arrived.id)
+            }
+        }
+        .animation(Motion.animation(), value: following.arrived)
+        .fullScreenCover(isPresented: $showsRide, onDismiss: {
+            rides.showsRideScreen = false
+            if rides.ride == nil { rides.dismissArrival() }
+        }) {
+            RideScreen()
+        }
+        .onChange(of: rides.showsRideScreen, initial: true) { _, shows in
+            if shows {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                    if rides.showsRideScreen { showsRide = true }
+                }
+            } else {
+                showsRide = false
+            }
+        }
         .onOpenURL { url in
             guard let link = FavoriteBus.link(from: url) else { return }
+            // The Live Activity of a ride opens the ride
+            if rides.isRiding(routeID: link.routeID, direction: link.direction) {
+                rides.showsRideScreen = true
+                return
+            }
             favoritesPath = NavigationPath([CountdownTarget(stopCode: link.stopCode, routeID: link.routeID,
                                                             direction: link.direction)])
             selectedTab = 2

@@ -8,6 +8,8 @@
 //  between, the minutes count down on their own and turn dim once stale.
 //  The activity ends once the bus reaches the stop, after 20 minutes, or
 //  when you end it (the End button, or swiping it away on the Lock Screen).
+//  When the bus reaches the stop, `arrived` is set so the app can offer to
+//  ride it.
 //
 
 import ActivityKit
@@ -21,6 +23,17 @@ final class BusActivityManager: ObservableObject {
 
     /// The bus being followed, by stop, route and direction
     @Published private(set) var followed: CountdownTarget?
+
+    /// A bus you were waiting for, just reached your stop
+    struct ArrivedBus: Identifiable, Equatable {
+        let target: CountdownTarget
+        let vehicle: String?
+        let at = Date()
+        var id: Date { at }
+    }
+
+    /// Set when the followed bus reaches the stop; the app offers to ride it
+    @Published var arrived: ArrivedBus?
 
     private var activity: Activity<BusActivityAttributes>?
     private var loop: Task<Void, Never>?
@@ -164,6 +177,7 @@ final class BusActivityManager: ObservableObject {
             let mine = arrivals.first(where: { $0.vehicle == vehicle })
             let due = mine?.time.map { $0 < Date().addingTimeInterval(-60) } ?? false
             if mine == nil || mine?.stopsAway == 0 || due {
+                if let followed { arrived = ArrivedBus(target: followed, vehicle: vehicle) }
                 finish(.departed)
                 return
             }

@@ -153,7 +153,7 @@ struct CountdownView: View {
                 oppositeLink
                     .padding(.top, 20)
                 if let ride = rides.ride, rides.isRiding(routeID: target.routeID, direction: target.direction) {
-                    RideCard(ride: ride, style: style) {
+                    RideCard(ride: ride, style: style, onOpen: { rides.showsRideScreen = true }) {
                         Haptics.remove()
                         rides.end()
                     }
@@ -187,7 +187,8 @@ struct CountdownView: View {
             if let route, let direction = rideDirection {
                 DestinationPicker(route: route, direction: direction, boarding: target.stopCode, style: style) { code in
                     Haptics.add()
-                    rides.start(route: route, direction: direction, from: target.stopCode, to: code)
+                    rides.start(route: route, direction: direction, from: target.stopCode, to: code,
+                                vehicle: boardingVehicle)
                 }
             }
         }
@@ -380,6 +381,14 @@ struct CountdownView: View {
     /// The direction a ride from this stop would follow
     private var rideDirection: RouteDirection? {
         route?.direction(serving: target.stopCode, preferring: target.direction)
+    }
+
+    /// The bus at the stop now, most likely the one being boarded, so the ride
+    /// screen can ask Bus Time about that bus by number
+    private var boardingVehicle: String? {
+        model.arrivals.first(where: {
+            $0.expected != nil && (($0.stopsAway ?? 99) <= 1 || $0.isApproachingOrAtStop)
+        })?.vehicle
     }
 
     private var canRide: Bool {

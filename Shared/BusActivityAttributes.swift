@@ -40,6 +40,8 @@ struct BusActivityAttributes: ActivityAttributes {
         var stopsTotal: Int?
         /// Riding: the next stop the bus reaches
         var nextStop: String?
+        /// Riding: when Bus Time expects the bus at your stop, once it has matched your bus
+        var eta: Date?
         var updated: Date
         /// When following or riding began, so a relaunched app knows how long it has run
         var started: Date?

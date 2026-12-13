@@ -22,6 +22,12 @@ enum Haptics {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
+    /// Your bus is here, or you're at your stop: hard to miss in a pocket
+    static func arrived() {
+        let haptic = UINotificationFeedbackGenerator()
+        haptic.notificationOccurred(.success)
+    }
+
     /// Picking one of a few choices (a borough)
     static func select() {
         UISelectionFeedbackGenerator().selectionChanged()

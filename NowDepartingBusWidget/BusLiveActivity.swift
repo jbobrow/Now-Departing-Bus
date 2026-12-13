@@ -168,7 +168,11 @@ private struct LockScreenView: View {
                         if let next = state.nextStop, state.phase == .riding {
                             Text("Next: \(next)").lineLimit(1)
                         }
-                        Text("To \(attributes.headsign)").lineLimit(1)
+                        if let eta = state.eta, state.phase != .arrived {
+                            (Text("Arrive ") + Text(eta, style: .time)).lineLimit(1)
+                        } else {
+                            Text("To \(attributes.headsign)").lineLimit(1)
+                        }
                     } else {
                         if let away = state.stopsAwayText {
                             Text([away, state.crowding?.label].compactMap { $0 }.joined(separator: " · "))
@@ -234,6 +238,9 @@ struct BusLiveActivity: Widget {
                             if attributes.isRide {
                                 if let next = state.nextStop, state.phase == .riding { Text("Next: \(next)").lineLimit(1) }
                                 Spacer(minLength: 0)
+                                if let eta = state.eta, state.phase != .arrived {
+                                    Text(eta, style: .time).monospacedDigit()
+                                }
                             } else {
                                 if let away = state.stopsAwayText { Text(away) }
                                 Spacer(minLength: 0)
