@@ -2,7 +2,8 @@
 //  RideViews.swift
 //  Now Departing Bus
 //
-//  Choosing where to get off, and the ride in progress on the countdown.
+//  Choosing where to get off, the ride in progress on the countdown (a tap
+//  opens the ride screen), and the bar over the tabs.
 //
 
 import SwiftUI
@@ -92,9 +93,17 @@ struct DestinationPicker: View {
 struct RideCard: View {
     let ride: RideTracker.Ride
     let style: RouteStyle
+    var onOpen: (() -> Void)? = nil
     let onEnd: () -> Void
 
     var body: some View {
+        card
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .onTapGesture { onOpen?() }
+            .accessibilityAction(named: "Show ride") { onOpen?() }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -163,6 +172,8 @@ struct LiveBanner: View {
                     action: "End ride") {
                     Haptics.remove()
                     rides.end()
+                } open: {
+                    rides.showsRideScreen = true
                 }
             } else if let followed = following.followed {
                 bar(routeID: followed.routeID,
@@ -177,13 +188,25 @@ struct LiveBanner: View {
         .animation(Motion.animation(), value: following.followed?.routeID)
     }
 
-    private func bar(routeID: String, text: String, action: String, perform: @escaping () -> Void) -> some View {
+    private func bar(routeID: String, text: String, action: String, perform: @escaping () -> Void,
+                     open: (() -> Void)? = nil) -> some View {
         HStack(spacing: 10) {
-            RouteBadgeMini(routeID: routeID, style: index.style(for: routeID))
-            Text(text)
-                .font(.footnote.weight(.semibold))
-                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-            Spacer(minLength: 8)
+            HStack(spacing: 10) {
+                RouteBadgeMini(routeID: routeID, style: index.style(for: routeID))
+                Text(text)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                if open != nil {
+                    Image(systemName: "chevron.up")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { open?() }
+            .accessibilityAddTraits(open != nil ? .isButton : [])
+            .accessibilityHint(open != nil ? "Shows the ride" : "")
             Button(action: perform) {
                 Text(action)
                     .font(.footnote.weight(.bold))
