@@ -33,6 +33,9 @@ struct BusActivityAttributes: ActivityAttributes {
         var stopsAway: Int?
         /// Waiting: the most stops away seen since following, so the bar fills as it comes
         var stopsAwayStart: Int?
+        /// Waiting: Bus Time's number for the bus being followed, so an app that was
+        /// quit and relaunched still knows which bus to watch for at the stop
+        var vehicle: String?
         /// Waiting: `Occupancy` raw value of the next bus
         var occupancy: String?
         /// Riding: stops still to go, and from boarding to destination

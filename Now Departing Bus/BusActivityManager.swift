@@ -58,6 +58,7 @@ final class BusActivityManager: ObservableObject {
             let a = running.attributes
             followed = CountdownTarget(stopCode: a.stopCode, routeID: a.routeID, direction: a.direction)
             stopsAwayStart = running.content.state.stopsAwayStart
+            vehicle = running.content.state.vehicle
             startedAt = running.content.state.started ?? running.content.state.updated
             watch(running)
             if !endIfExpired() { startLoop() }
@@ -198,6 +199,7 @@ final class BusActivityManager: ObservableObject {
             arrivals: arrivals.prefix(4).compactMap(\.time),
             stopsAway: away,
             stopsAwayStart: stopsAwayStart,
+            vehicle: vehicle,
             occupancy: first?.occupancy?.rawValue,
             updated: Date(),
             started: startedAt
