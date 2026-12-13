@@ -405,10 +405,16 @@ struct PillButtonStyle: ButtonStyle {
 
 /// The bus you were waiting for is here: ride it. Starts on its own after ten
 /// seconds unless you stop it, change your stop, or use VoiceOver (where a
-/// screen that acts by itself is more surprise than help).
+/// screen that acts by itself is more surprise than help). The ten seconds only
+/// count with the app on screen, and start over when it comes back, so a ride
+/// (and location in the background) never starts while you aren't looking.
 struct RideThisBusPrompt: View {
     let arrived: BusActivityManager.ArrivedBus
     let onClose: () -> Void
+
+    @Environment(\.scenePhase) private var scenePhase
+    /// The app is on screen. Kept as state so the countdown's task reads it live.
+    @State private var isActive = true
 
     @ObservedObject private var index = StopIndex.shared
     @State private var remaining = RideThisBusPrompt.countdown
@@ -443,11 +449,16 @@ struct RideThisBusPrompt: View {
             while !Task.isCancelled && remaining > 0 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 guard !Task.isCancelled else { return }
-                if !paused && !choosing {
+                if !paused && !choosing && isActive {
                     withAnimation(.linear(duration: 1)) { remaining -= 1 }
                 }
             }
-            if !Task.isCancelled && !paused { ride() }
+            if !Task.isCancelled && !paused && isActive { ride() }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            isActive = phase == .active
+            // Out of sight: the full ten seconds again when you're back
+            if phase != .active { remaining = Self.countdown }
         }
         .sheet(isPresented: $choosing) {
             if let route, let direction {

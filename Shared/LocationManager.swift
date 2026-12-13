@@ -124,6 +124,15 @@ class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         startsWhenAuthorized = false
 
+        // Never from the background: a view can appear while iOS has the app running out of
+        // sight (a Live Activity button, the watch), and updates started then would miss the
+        // pause below. They start once the app is in front.
+        guard !Self.isAppInBackground else {
+            print("DEBUG: Not starting location updates in the background")
+            isPausedInBackground = true
+            return
+        }
+
         print("DEBUG: Starting location updates")
         
         // Clear any existing error state
@@ -166,6 +175,7 @@ class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         print("DEBUG: Stopping location updates")
         isActivelyTracking = false
         startsWhenAuthorized = false
+        isPausedInBackground = false
         isSearchingForLocation = false
         locationManager.stopUpdatingLocation()
         locationTimeout?.invalidate()
@@ -174,30 +184,46 @@ class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // MARK: - App Lifecycle
 
-    // "While Using" authorization doesn't cover the background: requests made there fail as
-    // denied, and continuous updates would keep the GPS on. So tracking pauses until the app returns.
+    // "While Using" authorization doesn't cover the background, and this app only uses location
+    // there during a ride (RideTracker, with its own manager). So everything here stops the moment
+    // the app leaves the screen, continuous updates and any one-time request still looking, and
+    // continuous updates pick up again once the app is back in front.
     private func observeAppLifecycle() {
         #if os(iOS)
         let didEnterBackground = UIApplication.didEnterBackgroundNotification
-        let willEnterForeground = UIApplication.willEnterForegroundNotification
+        let didBecomeActive = UIApplication.didBecomeActiveNotification
         #elseif os(watchOS)
         let didEnterBackground = WKApplication.didEnterBackgroundNotification
-        let willEnterForeground = WKApplication.willEnterForegroundNotification
+        let didBecomeActive = WKApplication.didBecomeActiveNotification
         #endif
         NotificationCenter.default.addObserver(self, selector: #selector(appDidEnterBackground),
                                                name: didEnterBackground, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(appWillEnterForeground),
-                                               name: willEnterForeground, object: nil)
+        // Becoming active, not entering the foreground: that one doesn't come on a cold launch,
+        // when updates asked for before the app was in front are waiting to start
+        NotificationCenter.default.addObserver(self, selector: #selector(appDidBecomeActive),
+                                               name: didBecomeActive, object: nil)
+    }
+
+    /// The app is running but out of sight
+    private static var isAppInBackground: Bool {
+        #if os(iOS)
+        return UIApplication.shared.applicationState == .background
+        #elseif os(watchOS)
+        return WKApplication.shared().applicationState == .background
+        #else
+        return false
+        #endif
     }
 
     @objc private func appDidEnterBackground() {
-        guard isActivelyTracking else { return }
-        print("DEBUG: Pausing location updates in the background")
+        let wasTracking = isActivelyTracking || startsWhenAuthorized
+        print("DEBUG: In the background: stopping all location updates")
+        // Stops a one-time request too, which stopUpdatingLocation also cancels
         stopLocationUpdates()
-        isPausedInBackground = true
+        if wasTracking { isPausedInBackground = true }
     }
 
-    @objc private func appWillEnterForeground() {
+    @objc private func appDidBecomeActive() {
         guard isPausedInBackground else { return }
         isPausedInBackground = false
         startLocationUpdates()
@@ -236,6 +262,9 @@ class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         // Continuous updates already deliver new fixes, and a one-time request made alongside them
         // goes unanswered until it times out
         guard !isActivelyTracking else { return }
+
+        // Only with the app in front
+        guard !Self.isAppInBackground else { return }
         
         print("DEBUG: Requesting one-time location update")
         

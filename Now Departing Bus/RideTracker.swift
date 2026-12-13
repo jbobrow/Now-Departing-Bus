@@ -175,6 +175,10 @@ final class RideTracker: NSObject, ObservableObject {
     /// destination the ride runs to the end of the line until you pick a stop on the ride screen.
     func start(route: BusRoute, direction: RouteDirection, from boarding: String, to destination: String?,
                vehicle: String? = nil) {
+        // Only from the app on screen. A ride turns on location in the background, and that has
+        // to begin with something you can see: never with the app out of sight (the Ride this
+        // bus countdown finishing in your pocket, say).
+        guard UIApplication.shared.applicationState == .active else { return }
         let index = StopIndex.shared
         guard let first = direction.stops.firstIndex(of: boarding), first < direction.stops.count - 1 else { return }
         let line = direction.stops[first...].compactMap { index.stop($0) }
