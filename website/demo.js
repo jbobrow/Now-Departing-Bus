@@ -1,5 +1,5 @@
-// The app on a loop, with a finger: Nearby, a countdown, Wait for bus, a favorite, I'm on this bus,
-// Routes and Favorites. Screens are drawn after the app's own SwiftUI views, in points.
+// The app on a loop, with a finger: Nearby, a countdown, Wait for bus, a favorite, Your bus is here,
+// the ride to your stop, Routes and Favorites. Screens are drawn after the app's own SwiftUI views, in points.
 (() => {
   const root = document.getElementById("demo");
   if (!root) return;
@@ -17,6 +17,8 @@
     sign: (s = 20, fill = false) => svg(s, s, `<g fill="${fill ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h13l3 3.5-3 3.5H4z"/></g><path d="M11 12v9M8 21h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`),
     back: () => svg(22, 22, `<path d="m15 4-8 8 8 8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`),
     down: (s = 14) => svg(s, s, `<path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`),
+    up: (s = 12) => svg(s, s, `<path d="m5 15 7-7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`),
+    pin: () => svg(16, 16, `<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="10" r="3.2"/><path d="M12 3v3.8M12 13.2V21M5 10h3.8M15.2 10H19"/></g>`),
     right: () => svg(14, 14, `<path d="m9 4 8 8-8 8" fill="none" stroke="#5c5c60" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`),
     check: () => svg(18, 18, `<path d="m4.5 12.5 5 5 10-11" fill="none" stroke="#2F6FE4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`),
     search: () => svg(18, 18, `<circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m15 15 5.5 5.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>`),
@@ -55,6 +57,13 @@
   const later = ["1 Av / E 17 St", "1 Av / E 20 St", "1 Av / E 23 St", "1 Av / E 26 St", "1 Av / E 29 St", "1 Av / E 31 St",
     "1 Av / E 34 St", "1 Av / E 37 St", "1 Av / E 42 St", "1 Av / E 45 St", "1 Av / E 49 St", "1 Av / E 53 St", "1 Av / E 57 St"];
   const DEST = 8; // 1 Av / E 42 St
+  // The ride: the stop you got on at, then the stops ahead, with the minutes from 9:41 Bus Time expects at each
+  const line = ["1 Av / E 14 St", ...later];
+  const DI = DEST + 1;
+  const ETA = [0, 1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 14, 15, 17];
+  const clock = m => `9:${String(41 + m).padStart(2, "0")}`;
+  // The cross street, for a stop on the avenue you got on at
+  const short = name => name.startsWith("1 Av / ") ? name.slice(7) : name;
   const boroughs = {
     Manhattan: [
       ["Select Bus Service", ["M14A+", "M14D+", "M15+", "M23+", "M34+", "M34A+", "M60+", "M79+", "M86+"]],
@@ -74,7 +83,7 @@
     <div class="iphone" aria-hidden="true">
       <i class="btn a"></i><i class="btn v1"></i><i class="btn v2"></i><i class="btn p"></i>
       <div class="screen">
-        <div class="status"><span class="time">9:41</span><span class="icons">${I.signal}${I.wifi}${I.battery}</span></div>
+        <div class="status"><span class="time" data-k="time">9:41</span><span class="icons">${I.signal}${I.wifi}${I.battery}</span></div>
         <div class="island" data-k="island">
           <div class="c">${badge("M15", "xs")}<b data-k="islandText">4 min</b></div>
           <div class="x">${badge("M15", "")}<div class="t"><strong>1 Av / E 14 St</strong><span>To East Harlem 125 St</span></div><span class="n" data-k="islandBig">4 min</span></div>
@@ -96,17 +105,12 @@
               <div class="ttl">${badge("M15", "lg")}<div><b>1 Av / E 14 St</b><span>To East Harlem 125 St · Uptown</span></div></div>
               <div class="num" data-k="num">4 min</div>
               <div class="sub" data-k="sub">2 stops away</div>
-              <div class="trail">then 18m, 37m · updated <span data-k="ago2">2</span>s ago</div>
+              <div class="trail"><span data-k="trail">then 18m, 37m</span> · updated <span data-k="ago2">2</span>s ago</div>
               <div class="strip">${badge("M15", "xs")}<span data-k="strip">Next bus is 2 stops away</span><small>Stops ${I.down(13)}</small></div>
               <div class="btns" data-k="btns">
                 <div class="live">
                   <a class="cbtn half" data-k="wait">${I.sign(20)}<span>Wait for bus</span></a>
                   <a class="cbtn half" data-k="ride">${I.bus(20, 2.2)}<span>I'm on this bus</span></a>
-                </div>
-                <div class="ride">
-                  <div class="rtop"><div><span>Riding to</span><strong>${later[DEST]}</strong></div><b data-k="left">9 stops</b></div>
-                  <div class="pbar"><u data-k="pbar"></u></div>
-                  <div class="bot"><span data-k="next">Next: ${later[0]}</span><a data-k="end">End ride</a></div>
                 </div>
                 <a class="cbtn">${I.walk(20)}<span>Get directions to stop</span></a>
                 <a class="cbtn" data-k="fav">${I.heartOut(20)}<span>Add to Favorites</span></a>
@@ -135,11 +139,22 @@
           </div>
         </div>
 
-        <div class="sheet" data-k="sheet">
-          <div class="grab"></div>
-          <nav><a>Cancel</a>Where are you getting off?</nav>
-          <ul>${later.map((s, i) => `<li data-i="${i}">${s}${I.check()}</li>`).join("")}</ul>
-          <a class="go" data-k="go">Choose a stop</a>
+        <div class="prompt" data-k="prompt"><div class="pcard">
+          <div class="ph">${badge("M15", "lg")}<div><b>Your bus is here</b><span>1 Av / E 14 St</span></div></div>
+          <div class="dest">${I.pin()}<div><span>Getting off at</span><b>${later[DEST]}</b></div><em>Change</em></div>
+          <a class="go" data-k="go">Ride this bus<i class="ring"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="12.5"/><circle cx="14" cy="14" r="12.5" data-k="arc"/></svg><b data-k="secs">10</b></i></a>
+          <a class="no">Not my bus</a>
+        </div></div>
+
+        <div class="rv" data-k="rv">
+          <div class="rbar"><a class="chev">${I.down(16)}</a><a class="pillbtn" data-k="done">End ride</a></div>
+          <div class="rhead">
+            <div class="ttl">${badge("M15", "lg")}<div><b>To East Harlem 125 St</b><span>From ${line[0]}</span></div></div>
+            <div class="rto"><span data-k="rlabel">Riding to</span><b>${line[DI]}</b></div>
+            <div class="rnums"><b data-k="rleft"></b><div><strong data-k="rmin"></strong><span>arrive ${clock(ETA[DI])}</span></div></div>
+            <div class="pbar"><u data-k="pbar"></u></div>
+          </div>
+          <div class="rstops"><div data-k="rlist"></div></div>
         </div>
 
         <i class="finger" data-k="finger"></i>
@@ -242,7 +257,7 @@
   }
   function renderFavs(withM15) {
     const rows = [
-      withM15 && { r: "M15", stop: "1 Av / E 14 St", to: "To East Harlem 125 St", t: "17 min", fav: true },
+      withM15 && { r: "M15", stop: "1 Av / E 14 St", to: "To East Harlem 125 St", t: "7 min", fav: true },
       { r: "M14D+", stop: "E 14 St / 1 Av", to: "To Chelsea Piers 11 Av", t: "20 min", crowd: 2 },
       { r: "B44+", stop: "Nostrand Av / Fulton St", to: "To Sheepshead Bay Knapp St", t: "—", sched: true },
     ].filter(Boolean);
@@ -253,22 +268,61 @@
   function setCountdown(num, sub, strip) {
     $.num.textContent = num; $.sub.textContent = sub; $.strip.textContent = strip;
   }
-  function setRide(left) {
-    const reached = DEST + 1 - left;
-    $.left.textContent = left <= 1 ? "Get off next stop" : `${left} stops`;
-    $.left.classList.toggle("gold", left <= 1);
-    $.pbar.style.width = `${(reached / DEST) * 100}%`;
-    $.next.textContent = `Next: ${later[Math.min(reached, DEST)]}`;
+  // The road between stop i and the next: the route's colour ahead, grey behind the bus and past your stop
+  const road = (i, reached) => i < 0 || i >= line.length - 1 ? "transparent" : i >= DI ? "#333" : i < reached ? "#474747" : "var(--blue)";
+  function renderRide(reached, arrived = false) {
+    const left = DI - reached, getOff = !arrived && left <= 1;
+    $.rv.classList.toggle("gold", getOff);
+    $.rv.classList.toggle("arrived", arrived);
+    $.done.textContent = arrived ? "Done" : "End ride";
+    $.rlabel.textContent = arrived ? "You're here" : getOff ? "Get off at the next stop" : "Riding to";
+    $.rleft.textContent = left <= 1 ? "Next" : `${left} stops`;
+    $.rmin.textContent = `${ETA[DI] - ETA[reached]} min`;
+    $.pbar.style.width = arrived ? "100%" : `${(reached / DI) * 100}%`;
+    $.time.textContent = clock(ETA[reached]);
+
+    // The stops: the one just passed, the bus, what's ahead, yours, and three past it
+    const end = Math.min(line.length - 1, DI + 3);
+    const rows = [];
+    if (reached > 0) rows.push(`<div class="rmore" data-id="behind">${I.up()}${reached === 1 ? "1 stop behind" : `${reached} stops behind`}</div>`);
+    for (let i = reached; i <= end; i++) {
+      const kind = i === DI ? "dest" : i <= reached ? "passed" : i > DI ? "beyond" : i === reached + 1 ? "next" : "ahead";
+      const sub = kind === "dest" ? (arrived ? "You're here" : getOff ? "Get off here, next stop" : "Get off here") : kind === "next" ? "Next stop" : "";
+      const time = !arrived && i > reached && i <= DI ? `<time>${clock(ETA[i])}</time>` : "";
+      rows.push(`<div class="rs ${kind}" data-id="s${i}" style="--t:${road(i - 1, reached)};--b:${road(i, reached)}"><i class="dot"></i>
+        <div><b>${short(line[i])}</b>${sub ? `<span class="${getOff && kind === "dest" ? "gold" : ""}">${sub}</span>` : ""}</div>${time}</div>`);
+      if (i === reached && !arrived) rows.push(`<div class="rbus" data-id="bus">${badge("M15", "xs")}You're on the bus</div>`);
+    }
+    if (end < line.length - 1) {
+      const more = line.length - 1 - end;
+      rows.push(`<div class="rmore" data-id="more">${I.down(12)}${more === 1 ? "1 more stop" : `${more} more stops`}</div>`);
+    }
+
+    // Rows that stay glide to where they are now; new ones fade in
+    measure();
+    const was = new Map([...$.rlist.children].map(el => [el.dataset.id, el.getBoundingClientRect().top]));
+    $.rlist.innerHTML = rows.join("");
+    if (calm || !was.size) return;
+    for (const el of $.rlist.children) {
+      const top = was.get(el.dataset.id);
+      if (top === undefined) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450 }); continue; }
+      const dy = (top - el.getBoundingClientRect().top) / scale;
+      if (Math.abs(dy) > .5) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 550, easing: "cubic-bezier(.32,.72,0,1)" });
+    }
+  }
+  function setRing(n) {
+    $.secs.textContent = n;
+    $.arc.style.strokeDashoffset = `${78.54 * (1 - n / 10)}`;
   }
   function reset() {
     showTab("nearby");
     $.countdown.classList.add("right", "hidden"); $.nearby.classList.remove("under");
     $.nearbyScroll.style.transform = "";
     island("off"); setWait(false); setFav(false); setCountdown("4 min", "2 stops away", "Next bus is 2 stops away");
-    $.btns.classList.remove("riding"); setRide(DEST + 1);
-    $.sheet.classList.remove("up"); $.app.classList.remove("away");
-    root.querySelectorAll(".sheet li").forEach(li => li.classList.remove("sel"));
-    $.go.classList.remove("on"); $.go.textContent = "Choose a stop";
+    $.trail.textContent = "then 18m, 37m";
+    $.prompt.classList.remove("up"); setRing(10);
+    $.rv.classList.remove("up"); $.rlist.innerHTML = ""; renderRide(0);
+    $.time.textContent = "9:41";
     renderGrid("Manhattan");
     ago = 2;
   }
@@ -325,31 +379,36 @@
       for (const [n, s, st] of steps) { await sleep(1000); setCountdown(n, s, st); setIsland(n === "Now" ? "Now" : n); }
       await sleep(1200);
 
-      // I'm on this bus: pick where you're getting off
-      await tap($.ride);
-      $.sheet.classList.add("up"); $.app.classList.add("away"); island("off");
+      // Your bus is here: the offer to ride it, counting down by itself, then a tap
       await sleep(800);
-      const li = root.querySelector(`.sheet li[data-i="${DEST}"]`);
-      await tap(li);
-      li.classList.add("sel"); $.go.classList.add("on"); $.go.textContent = `Ride to ${later[DEST]}`;
-      await sleep(500);
-      await tap($.go);
-      $.sheet.classList.remove("up"); $.app.classList.remove("away");
-      $.btns.classList.add("riding"); setWait(false);
-      await sleep(350);
+      setRing(10); $.prompt.classList.add("up");
+      for (const n of [9, 8]) { await sleep(1000); setRing(n); }
+      const tapping = tap($.go);
+      await sleep(1000); setRing(7);
+      await tapping;
+      $.prompt.classList.remove("up"); setWait(false);
+      setIsland(`${DI} stops`);
+      await sleep(450);
+      $.rlist.innerHTML = ""; renderRide(0);
+      $.rv.classList.add("up");
+      await sleep(300);
       lift();
-      setIsland(`${DEST + 1} stops`); island("compact");
-      await sleep(900);
+      await sleep(1500);
 
-      // Riding: the stops count down, and the one before yours turns gold
-      for (let left = DEST; left >= 1; left--) {
-        await sleep(left <= 2 ? 1100 : 700);
-        setRide(left);
+      // The ride: the bus moves down the line, and the stop before yours turns gold
+      for (let reached = 1; reached < DI; reached++) {
+        await sleep(reached >= DI - 2 ? 1300 : 850);
+        renderRide(reached);
+        const left = DI - reached;
         setIsland(left <= 1 ? "Next" : `${left} stops`, left <= 1);
       }
-      await sleep(2000);
-      await tap($.end);
-      $.btns.classList.remove("riding"); island("off"); setIsland("17 min");
+      await sleep(2400);
+      renderRide(DI, true); island("off");
+      await sleep(1800);
+      await tap($.done);
+      $.rv.classList.remove("up");
+      setIsland("4 min");
+      setCountdown("7 min", "3 stops away", "Next bus is 3 stops away"); $.trail.textContent = "then 26m, 45m";
       await sleep(900);
 
       // Back, then Routes and Favorites

@@ -123,36 +123,83 @@
 .cbtn.half { grid-column: span 1; }
 .cbtn.pressed { background: #2e2e2e; }
 .btns .live { display: contents; }
-.btns.riding .live { display: none; }
-.ride { grid-column: span 2; display: none; background: var(--card2); border-radius: 14px; padding: 14px; }
-.btns.riding .ride { display: block; animation: rise .4s ease; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-.ride .rtop { display: flex; justify-content: space-between; align-items: baseline; }
-.ride .rtop span { display: block; font-size: 12px; color: var(--dim); }
-.ride .rtop strong { display: block; font-size: 15px; font-weight: 600; }
-.ride .rtop b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.ride .rtop b.gold { color: var(--gold); }
-.pbar { margin: 10px 0; height: 6px; border-radius: 3px; background: #333; overflow: hidden; }
-.pbar u { display: block; height: 100%; width: 0; background: var(--blue); border-radius: 3px; transition: width .5s ease; }
-.ride .bot { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); }
-.ride .bot a { color: var(--accent); font-weight: 600; border-radius: 6px; padding: 2px 4px; margin: -2px -4px; transition: background .15s; }
-.ride .bot a.pressed { background: rgba(77,139,255,.2); }
 
-/* The sheet for where you're getting off */
-.sheet { position: absolute; left: 0; right: 0; top: 62px; bottom: 0; background: #0a0a0a; border-radius: 38px 38px 0 0; z-index: 30; transform: translateY(102%); transition: transform .5s cubic-bezier(.32,.72,0,1); overflow: hidden; }
-.sheet.up { transform: none; }
-.sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: #48484a; margin: 6px auto 0; }
-.sheet nav { position: relative; height: 50px; display: flex; align-items: center; justify-content: center; font-weight: 600; }
-.sheet nav a { position: absolute; left: 18px; font-weight: 400; color: var(--accent); }
-.sheet ul { list-style: none; margin: 6px 16px 0; border-radius: 22px; overflow: hidden; }
-.sheet li { height: 46px; padding: 0 16px; background: var(--card2); display: flex; align-items: center; justify-content: space-between; position: relative; transition: background .15s; }
-.sheet li + li::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: .5px solid var(--sep); }
-.sheet li.sel, .sheet li.pressed { background: #242424; }
-.sheet li svg { opacity: 0; }
-.sheet li.sel svg { opacity: 1; }
-.sheet .go { position: absolute; left: 16px; right: 16px; bottom: 34px; height: 56px; border-radius: 18px; background: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 600; opacity: .4; transition: opacity .2s, transform .12s; }
-.sheet .go.on { opacity: 1; }
-.sheet .go.pressed { opacity: .75; transform: scale(.98); }
+/* Your bus is here: the card that offers to ride it, as in RideThisBusPrompt */
+.prompt { position: absolute; inset: 0; z-index: 30; display: flex; align-items: flex-end; padding: 0 12px 30px; pointer-events: none; }
+.prompt::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.6); opacity: 0; transition: opacity .4s; }
+.prompt.up::before { opacity: 1; }
+.prompt .pcard {
+  position: relative; width: 100%; padding: 20px; border-radius: 28px; background: #121212; box-shadow: inset 0 0 0 1px #292929;
+  display: flex; flex-direction: column; gap: 18px; transform: translateY(120%); opacity: 0;
+  transition: transform .5s cubic-bezier(.32,.72,0,1), opacity .35s;
+}
+.prompt.up .pcard { transform: none; opacity: 1; }
+.pcard .ph { display: flex; align-items: center; gap: 12px; }
+.pcard .ph > div > b { display: block; font-size: 20px; font-weight: 700; }
+.pcard .ph > div > span { display: block; font-size: 15px; color: var(--dim); }
+.pcard .dest { display: flex; align-items: center; gap: 10px; padding: 14px; border-radius: 14px; background: #1c1c1c; color: var(--dim); }
+.pcard .dest div { flex: 1; }
+.pcard .dest div span { display: block; font-size: 12px; }
+.pcard .dest div b { display: block; font-size: 15px; font-weight: 600; color: #fff; }
+.pcard .dest em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--accent); }
+.pcard .go { height: 58px; border-radius: 18px; background: var(--accent); display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 600; transition: opacity .12s, transform .12s; }
+.pcard .go.pressed { opacity: .75; transform: scale(.98); }
+.ring { position: relative; width: 28px; height: 28px; flex: none; }
+.ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 3; }
+.ring circle:first-child { stroke: rgba(255,255,255,.3); }
+.ring circle + circle { stroke: #fff; stroke-linecap: round; stroke-dasharray: 78.54; transition: stroke-dashoffset 1s linear; }
+.ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pcard .no { text-align: center; font-size: 15px; font-weight: 600; color: var(--dim); padding-bottom: 4px; }
+
+/* The ride, full screen, as in RideScreen: the ride stays put and only the stops move */
+.rv { position: absolute; inset: 0; z-index: 35; background: #000; padding-top: 54px; display: flex; flex-direction: column; transform: translateY(102%); transition: transform .5s cubic-bezier(.32,.72,0,1); }
+.rv.up { transform: none; }
+.rv .rbar { display: flex; justify-content: space-between; align-items: center; padding: 8px 20px; }
+.rv .chev { width: 44px; height: 44px; border-radius: 22px; background: #1c1c1c; display: flex; align-items: center; justify-content: center; }
+.rv .pillbtn { padding: 10px 16px; border-radius: 20px; background: #292929; font-size: 15px; font-weight: 700; transition: opacity .12s, background .3s; }
+.rv .pillbtn.pressed { opacity: .7; }
+.rv.arrived .pillbtn { background: var(--accent); }
+.rv .rhead { padding: 4px 20px 12px; display: flex; flex-direction: column; gap: 18px; }
+.rv .ttl { display: flex; align-items: center; gap: 12px; }
+.rv .ttl > div > b { display: block; font-weight: 600; }
+.rv .ttl > div > span { display: block; font-size: 15px; color: var(--dim); }
+.rv .rto span { display: block; font-size: 15px; font-weight: 600; color: var(--dim); transition: color .3s; }
+.rv .rto b { display: block; font-size: 22px; font-weight: 700; margin-top: 4px; }
+.rv .rnums { display: flex; justify-content: space-between; align-items: flex-end; }
+.rv .rnums > b { font-size: 56px; line-height: 1; font-weight: 800; letter-spacing: -1px; font-variant-numeric: tabular-nums; transition: color .3s; }
+.rv .rnums div { text-align: right; }
+.rv .rnums strong { display: block; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rv .rnums span { display: block; font-size: 15px; color: var(--dim); }
+.rv.arrived .rnums { display: none; }
+.rv.gold .rto span, .rv.gold .rnums > b { color: var(--gold); }
+.pbar { height: 6px; border-radius: 3px; background: #333; overflow: hidden; }
+.pbar u { display: block; height: 100%; width: 0; min-width: 6px; background: var(--blue); border-radius: 3px; transition: width .5s ease, background .3s; }
+.rv.gold .pbar u { background: var(--gold); }
+.rv .rstops { flex: 1; overflow: hidden; padding: 12px 12px 0; }
+/* Each stop sits on the road: the half above and the half below can differ in colour */
+.rs, .rbus, .rmore { position: relative; display: flex; align-items: center; padding-left: 52px; }
+.rs { min-height: 48px; padding-right: 8px; border-radius: 12px; }
+.rs::before, .rbus::before { content: ""; position: absolute; left: 24px; top: 0; bottom: 0; width: 4px; background: linear-gradient(var(--t) 50%, var(--b) 50%); }
+.rbus::before { background: var(--blue); }
+.rs .dot { position: absolute; left: 20px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: #000; box-shadow: inset 0 0 0 2.5px var(--blue); }
+.rs.passed .dot, .rs.beyond .dot { box-shadow: inset 0 0 0 2.5px #474747; }
+.rs.dest { background: #161616; }
+.rs.dest .dot { left: 17px; width: 18px; height: 18px; margin-top: -9px; background: #fff; box-shadow: inset 0 0 0 4px var(--blue); }
+.rs > div { flex: 1; min-width: 0; }
+.rs b { display: block; font-weight: 400; color: #bfbfbf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs.passed b, .rs.beyond b { color: #666; }
+.rs.next b { font-weight: 600; color: #fff; }
+.rs.dest b { font-weight: 700; color: #fff; }
+.rs span { display: block; font-size: 12px; color: var(--dim); }
+.rs.dest span { font-weight: 600; }
+.rs span.gold { color: var(--gold); }
+.rs time { font-size: 15px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.rs.dest time { font-weight: 600; color: #fff; }
+.rbus { height: 30px; font-size: 12px; color: #808080; }
+.rbus .rb { position: absolute; left: 9px; }
+.rmore { min-height: 36px; gap: 6px; font-size: 12px; font-weight: 600; color: #808080; }
 
 /* Routes */
 .search { margin: 14px 16px 0; height: 40px; border-radius: 20px; background: var(--card); display: flex; align-items: center; gap: 8px; padding: 0 12px; color: #8e8e93; }
