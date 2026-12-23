@@ -54,13 +54,15 @@ struct StopsMap: View {
     let onPick: ((BusStop) -> Void)?
 
     @State private var position: MapCameraPosition
-    /// Close enough in for every stop's name to have room
-    @State private var showsNames = false
+    /// How far in the map is, in points on screen per metre
+    @State private var scale: CGFloat = 0
 
     /// How far from a stop a tap still counts, in points
     private static let tapReach: CGFloat = 44
-    /// Stops are about 250 metres apart, so names fit when the map is about this tall, in degrees
-    private static let namesSpan = 0.018
+    /// Stops are about 250 metres apart, so from this scale on their names have room
+    private static let namesScale: CGFloat = 0.3
+    /// How close to the bus a dot would show through its badge, in points
+    private static let badgeReach: CGFloat = 13
 
     init(line: [BusStop], reached: Int = 0, destination: Int?, bus: CLLocationCoordinate2D?,
          routeID: String, style: RouteStyle, onPick: ((BusStop) -> Void)?) {
@@ -92,7 +94,7 @@ struct StopsMap: View {
             .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
             .mapControls { MapCompass() }
             .onMapCameraChange(frequency: .onEnd) { context in
-                showsNames = context.region.span.latitudeDelta < Self.namesSpan
+                measure(at: context.region.center, proxy: proxy)
             }
             .onTapGesture { point in pick(near: point, proxy: proxy) }
         }
@@ -101,6 +103,15 @@ struct StopsMap: View {
             guard !position.positionedByUser else { return }
             withMotion { position = Self.camera(line: line, reached: reached, destination: destination) }
         }
+    }
+
+    /// Close enough in for every stop's name to have room
+    private var showsNames: Bool { scale >= Self.namesScale }
+
+    private func measure(at center: CLLocationCoordinate2D, proxy: MapProxy) {
+        let north = CLLocationCoordinate2D(latitude: center.latitude + 0.001, longitude: center.longitude)
+        guard let a = proxy.convert(center, to: .local), let b = proxy.convert(north, to: .local) else { return }
+        scale = hypot(b.x - a.x, b.y - a.y) / 111.32
     }
 
     // MARK: Drawing
@@ -145,6 +156,7 @@ struct StopsMap: View {
             .fill(isDestination ? Color.white : Color.black)
             .overlay(Circle().strokeBorder(color, lineWidth: isDestination ? 5 : 2.5))
             .frame(width: size, height: size)
+            .opacity(isUnderBus(stop) && !isDestination ? 0 : 1)
             // The map takes the taps and finds the nearest stop: the dots are too small to hit
             .allowsHitTesting(false)
             .accessibilityElement()
@@ -152,6 +164,14 @@ struct StopsMap: View {
             .accessibilityAddTraits(isDestination ? .isSelected : [])
             .accessibilityAddTraits(canPick ? .isButton : [])
             .accessibilityAction { if canPick { onPick?(stop) } }
+    }
+
+    /// The map picks its own order for marks that overlap, and can put a stop's dot over
+    /// the bus's badge, so a dot under the badge isn't drawn. VoiceOver still finds the stop.
+    private func isUnderBus(_ stop: BusStop) -> Bool {
+        guard let bus else { return false }
+        let metres = stop.location.distance(from: CLLocation(latitude: bus.latitude, longitude: bus.longitude))
+        return metres < 1 || metres * scale < Self.badgeReach
     }
 
     /// The cross street when the stop is on the same street as where you got on
