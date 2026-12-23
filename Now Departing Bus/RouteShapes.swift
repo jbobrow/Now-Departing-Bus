@@ -3,8 +3,8 @@
 //  Now Departing Bus
 //
 //  The streets each route takes, from shapes.json in the weekly index: the road
-//  from each stop to the next. Only the stops map draws them, so they're read
-//  the first time it opens. StopIndex downloads a new copy with the rest.
+//  from each stop to the next. The stops map draws them and a ride follows them,
+//  so they're read the first time either needs them. StopIndex downloads a new copy with the rest.
 //
 
 import Foundation
@@ -21,17 +21,20 @@ final class RouteShapes: ObservableObject {
     @Published private(set) var isLoaded = false
     /// Route -> direction -> one encoded polyline per pair of stops, in order
     private var shapes: [String: [String: [String]]] = [:]
-    private var isLoading = false
+    private var loading: Task<Void, Never>?
 
     /// A road whose ends are further than this from its stops is from another version of the route
     private static let endReach: CLLocationDistance = 200
 
     func loadIfNeeded() async {
-        guard !isLoaded, !isLoading else { return }
-        isLoading = true
-        shapes = await Task.detached(priority: .userInitiated) { Self.read() }.value
-        isLoading = false
-        isLoaded = true
+        guard !isLoaded else { return }
+        // Anyone who asks while it's being read waits for the same read
+        let task = loading ?? Task {
+            shapes = await Task.detached(priority: .userInitiated) { Self.read() }.value
+            isLoaded = true
+        }
+        loading = task
+        await task.value
     }
 
     private struct ShapesFile: Decodable {

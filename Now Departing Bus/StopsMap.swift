@@ -54,7 +54,7 @@ struct StopsMap: View {
     /// Nil when there's nothing left to pick
     let onPick: ((BusStop) -> Void)?
 
-    @ObservedObject private var shapes = RouteShapes.shared
+    private var shapes: RouteShapes { .shared }
     /// The road from each stop to the next. Empty until the shapes are read, so the
     /// line doesn't start out straight and then jump onto the streets.
     @State private var legs: [RouteShapes.Leg] = []
@@ -106,9 +106,8 @@ struct StopsMap: View {
         }
         .task(id: line) {
             await shapes.loadIfNeeded()
-            if shapes.isLoaded { drawLegs() }
+            drawLegs()
         }
-        .onChange(of: shapes.isLoaded) { _, _ in drawLegs() }
         .onChange(of: reached) { _, _ in
             // Keep the rest of the ride in view, unless you've moved the map yourself
             guard !position.positionedByUser else { return }
@@ -249,6 +248,6 @@ extension RideTracker.Ride {
               let next = along.indices.first(where: { along[$0] > position }), next > 0 else {
             return BusPlace(leg: reached)
         }
-        return BusPlace(leg: next - 1, share: (position - along[next - 1]) / (along[next] - along[next - 1]))
+        return BusPlace(leg: next - 1, share: max(0, position - along[next - 1]) / (along[next] - along[next - 1]))
     }
 }
