@@ -1,0 +1,204 @@
+//
+//  StopsMap.swift
+//  Now Departing Bus
+//
+//  The stops ahead on a map, for choosing where to get off by where it is
+//  rather than by its name. The stop picker and the ride screen both offer it
+//  next to their list, and remember which one you like.
+//
+
+import SwiftUI
+import MapKit
+
+/// The stops as a list, or where they are on a map
+enum StopsLayout: String, CaseIterable, Identifiable {
+    case list, map
+
+    /// Shared by the stop picker and the ride screen
+    static let storageKey = "rideStopsLayout"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .list: return "List"
+        case .map: return "Map"
+        }
+    }
+}
+
+struct StopsLayoutPicker: View {
+    @Binding var layout: StopsLayout
+
+    var body: some View {
+        Picker("Show stops as", selection: $layout.animation(Motion.animation())) {
+            ForEach(StopsLayout.allCases) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+    }
+}
+
+/// The line from where you got on to its last stop. Tap near a stop to pick it.
+struct StopsMap: View {
+    /// From where you got on to the end of the line, in order
+    let line: [BusStop]
+    /// The last stop reached; the ones after it can be picked
+    let reached: Int
+    /// Where you're getting off, as an index into `line`
+    let destination: Int?
+    /// Where the bus is, or nil once you've got off
+    let bus: CLLocationCoordinate2D?
+    let routeID: String
+    let style: RouteStyle
+    /// Nil when there's nothing left to pick
+    let onPick: ((BusStop) -> Void)?
+
+    @State private var position: MapCameraPosition
+    /// Close enough in for every stop's name to have room
+    @State private var showsNames = false
+
+    /// How far from a stop a tap still counts, in points
+    private static let tapReach: CGFloat = 44
+    /// Stops are about 250 metres apart, so names fit when the map is about this tall, in degrees
+    private static let namesSpan = 0.018
+
+    init(line: [BusStop], reached: Int = 0, destination: Int?, bus: CLLocationCoordinate2D?,
+         routeID: String, style: RouteStyle, onPick: ((BusStop) -> Void)?) {
+        self.line = line
+        self.reached = reached
+        self.destination = destination
+        self.bus = bus
+        self.routeID = routeID
+        self.style = style
+        self.onPick = onPick
+        _position = State(initialValue: Self.camera(line: line, reached: reached, destination: destination))
+    }
+
+    var body: some View {
+        MapReader { proxy in
+            Map(position: $position) {
+                roads
+                stops
+                if let bus {
+                    Annotation("", coordinate: bus) {
+                        RouteBadgeMini(routeID: routeID, style: style)
+                            .allowsHitTesting(false)
+                    }
+                    .annotationTitles(.hidden)
+                }
+                // Only draws once location is allowed; it never asks
+                UserAnnotation()
+            }
+            .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+            .mapControls { MapCompass() }
+            .onMapCameraChange(frequency: .onEnd) { context in
+                showsNames = context.region.span.latitudeDelta < Self.namesSpan
+            }
+            .onTapGesture { point in pick(near: point, proxy: proxy) }
+        }
+        .onChange(of: reached) { _, _ in
+            // Keep the rest of the ride in view, unless you've moved the map yourself
+            guard !position.positionedByUser else { return }
+            withMotion { position = Self.camera(line: line, reached: reached, destination: destination) }
+        }
+    }
+
+    // MARK: Drawing
+
+    /// Behind you in grey, your ride in the route's colour, and the rest of the line dimmed
+    @MapContentBuilder
+    private var roads: some MapContent {
+        let end = destination ?? line.count - 1
+        if end < line.count - 1 {
+            MapPolyline(coordinates: line[end...].map(\.coordinate))
+                .stroke(Color(white: 0.45), style: Self.stroke)
+        }
+        if reached > 0 {
+            MapPolyline(coordinates: line[...reached].map(\.coordinate))
+                .stroke(Color(white: 0.3), style: Self.stroke)
+        }
+        if reached < end {
+            MapPolyline(coordinates: line[reached...end].map(\.coordinate))
+                .stroke(style.color, style: Self.stroke)
+        }
+    }
+
+    private static let stroke = StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
+
+    @MapContentBuilder
+    private var stops: some MapContent {
+        ForEach(Array(line.enumerated()), id: \.offset) { i, stop in
+            Annotation(label(stop), coordinate: stop.coordinate, anchor: .center) {
+                dot(i, stop: stop)
+            }
+            .annotationTitles(i == destination || (showsNames && i > reached) ? .visible : .hidden)
+        }
+    }
+
+    private func dot(_ i: Int, stop: BusStop) -> some View {
+        let isDestination = i == destination
+        let canPick = onPick != nil && i > reached && !isDestination
+        let size: CGFloat = isDestination ? 22 : 11
+        let color = i <= reached && !isDestination ? Color(white: 0.4)
+            : i > (destination ?? line.count) ? Color(white: 0.6) : style.color
+        return Circle()
+            .fill(isDestination ? Color.white : Color.black)
+            .overlay(Circle().strokeBorder(color, lineWidth: isDestination ? 5 : 2.5))
+            .frame(width: size, height: size)
+            // The map takes the taps and finds the nearest stop: the dots are too small to hit
+            .allowsHitTesting(false)
+            .accessibilityElement()
+            .accessibilityLabel(stop.name)
+            .accessibilityAddTraits(isDestination ? .isSelected : [])
+            .accessibilityAddTraits(canPick ? .isButton : [])
+            .accessibilityAction { if canPick { onPick?(stop) } }
+    }
+
+    /// The cross street when the stop is on the same street as where you got on
+    private func label(_ stop: BusStop) -> String {
+        stop.street == line.first?.street ? stop.crossStreet : stop.name
+    }
+
+    // MARK: Picking
+
+    private func pick(near point: CGPoint, proxy: MapProxy) {
+        guard let onPick, reached + 1 < line.count else { return }
+        let nearest = line[(reached + 1)...].compactMap { stop -> (stop: BusStop, distance: CGFloat)? in
+            guard let p = proxy.convert(stop.coordinate, to: .local) else { return nil }
+            return (stop, hypot(p.x - point.x, p.y - point.y))
+        }
+        .min { $0.distance < $1.distance }
+        guard let nearest, nearest.distance <= Self.tapReach else { return }
+        onPick(nearest.stop)
+    }
+
+    // MARK: Camera
+
+    /// From the bus to your stop, or to the end of the line before you've picked one
+    private static func camera(line: [BusStop], reached: Int, destination: Int?) -> MapCameraPosition {
+        let end = destination ?? line.count - 1
+        guard !line.isEmpty, end >= 0 else { return .automatic }
+        let points = line[min(reached, end)...end].map { MKMapPoint($0.coordinate) }
+        var rect = points.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: $1, size: MKMapSize(width: 0, height: 0))) }
+        // Room for the names at the edges, and never closer than a few blocks
+        let least = 600 * MKMapPointsPerMeterAtLatitude(line[0].latitude)
+        let dx = max(rect.width * 0.2, (least - rect.width) / 2)
+        let dy = max(rect.height * 0.15, (least - rect.height) / 2)
+        rect = rect.insetBy(dx: -dx, dy: -dy)
+        return .rect(rect)
+    }
+}
+
+extension RideTracker.Ride {
+    /// Where the bus is on the line between stops, from how far along it is
+    var busCoordinate: CLLocationCoordinate2D {
+        guard along.count == line.count,
+              let next = along.indices.first(where: { along[$0] > position }), next > 0 else {
+            return line[min(reached, line.count - 1)].coordinate
+        }
+        let a = line[next - 1], b = line[next]
+        let t = (position - along[next - 1]) / (along[next] - along[next - 1])
+        return CLLocationCoordinate2D(latitude: a.latitude + t * (b.latitude - a.latitude),
+                                      longitude: a.longitude + t * (b.longitude - a.longitude))
+    }
+}

@@ -8,7 +8,7 @@
 
 import SwiftUI
 
-/// The stops after yours on this route and direction; pick the one you're going to
+/// The stops after yours on this route and direction, in a list or on a map; pick the one you're going to
 struct DestinationPicker: View {
     let route: BusRoute
     let direction: RouteDirection
@@ -18,44 +18,36 @@ struct DestinationPicker: View {
 
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var index = StopIndex.shared
+    @AppStorage(StopsLayout.storageKey) private var layout: StopsLayout = .list
+    /// Starts on the stop you last rode to on this route, when it's still ahead
     @State private var selection: String?
 
-    private var later: [BusStop] {
+    @MainActor
+    init(route: BusRoute, direction: RouteDirection, boarding: String, style: RouteStyle,
+         onStart: @escaping (String) -> Void) {
+        self.route = route
+        self.direction = direction
+        self.boarding = boarding
+        self.style = style
+        self.onStart = onStart
+        _selection = State(initialValue: RideTracker.defaultDestination(route: route, direction: direction, from: boarding))
+    }
+
+    /// Your stop and the ones after it
+    private var line: [BusStop] {
         guard let i = direction.stops.firstIndex(of: boarding) else { return [] }
-        return direction.stops[(i + 1)...].compactMap { index.stop($0) }
+        return direction.stops[i...].compactMap { index.stop($0) }
     }
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { proxy in
-                List(later, id: \.code) { stop in
-                    Button {
-                        selection = stop.code
-                    } label: {
-                        HStack {
-                            Text(stop.name)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            if selection == stop.code {
-                                Image(systemName: "checkmark")
-                                    .font(.body.weight(.semibold))
-                                    .foregroundStyle(style.color)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .id(stop.code)
-                    .listRowBackground(Color(white: selection == stop.code ? 0.14 : 0.085))
-                    .accessibilityAddTraits(selection == stop.code ? .isSelected : [])
-                }
-                .scrollContentBackground(.hidden)
-                .onAppear {
-                    let last = RideTracker.lastDestination(routeID: route.id, direction: direction.id)
-                    if let last, later.contains(where: { $0.code == last }) {
-                        selection = last
-                        proxy.scrollTo(last, anchor: .center)
-                    }
+            VStack(spacing: 0) {
+                StopsLayoutPicker(layout: $layout)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                switch layout {
+                case .list: list
+                case .map: map
                 }
             }
             .background(Color.black.ignoresSafeArea())
@@ -86,6 +78,46 @@ struct DestinationPicker: View {
             }
         }
         .presentationDragIndicator(.visible)
+    }
+
+    private var list: some View {
+        ScrollViewReader { proxy in
+            List(line.dropFirst(), id: \.code) { stop in
+                Button {
+                    selection = stop.code
+                } label: {
+                    HStack {
+                        Text(stop.name)
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        if selection == stop.code {
+                            Image(systemName: "checkmark")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(style.color)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .id(stop.code)
+                .listRowBackground(Color(white: selection == stop.code ? 0.14 : 0.085))
+                .accessibilityAddTraits(selection == stop.code ? .isSelected : [])
+            }
+            .scrollContentBackground(.hidden)
+            .onAppear {
+                if let selection { proxy.scrollTo(selection, anchor: .center) }
+            }
+        }
+    }
+
+    private var map: some View {
+        let line = line
+        return StopsMap(line: line,
+                        destination: selection.flatMap { code in line.lastIndex { $0.code == code } },
+                        bus: line.first?.coordinate, routeID: route.id, style: style) { stop in
+            Haptics.select()
+            selection = stop.code
+        }
     }
 }
 
