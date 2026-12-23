@@ -116,7 +116,7 @@ struct DestinationPicker: View {
         let line = line
         return StopsMap(line: line,
                         destination: selection.flatMap { code in line.lastIndex { $0.code == code } },
-                        bus: line.first?.coordinate, routeID: route.id, style: style) { stop in
+                        bus: BusPlace(leg: 0), routeID: route.id, direction: direction.id, style: style) { stop in
             Haptics.select()
             selection = stop.code
         }

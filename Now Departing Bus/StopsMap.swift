@@ -47,12 +47,17 @@ struct StopsMap: View {
     /// Where you're getting off, as an index into `line`
     let destination: Int?
     /// Where the bus is, or nil once you've got off
-    let bus: CLLocationCoordinate2D?
+    let bus: BusPlace?
     let routeID: String
+    let direction: Int
     let style: RouteStyle
     /// Nil when there's nothing left to pick
     let onPick: ((BusStop) -> Void)?
 
+    @ObservedObject private var shapes = RouteShapes.shared
+    /// The road from each stop to the next. Empty until the shapes are read, so the
+    /// line doesn't start out straight and then jump onto the streets.
+    @State private var legs: [RouteShapes.Leg] = []
     @State private var position: MapCameraPosition
     /// How far in the map is, in points on screen per metre
     @State private var scale: CGFloat = 0
@@ -64,13 +69,14 @@ struct StopsMap: View {
     /// How close to the bus's badge or your stop a dot would cover it, in points
     private static let coverReach: CGFloat = 13
 
-    init(line: [BusStop], reached: Int = 0, destination: Int?, bus: CLLocationCoordinate2D?,
-         routeID: String, style: RouteStyle, onPick: ((BusStop) -> Void)?) {
+    init(line: [BusStop], reached: Int = 0, destination: Int?, bus: BusPlace?,
+         routeID: String, direction: Int, style: RouteStyle, onPick: ((BusStop) -> Void)?) {
         self.line = line
         self.reached = reached
         self.destination = destination
         self.bus = bus
         self.routeID = routeID
+        self.direction = direction
         self.style = style
         self.onPick = onPick
         _position = State(initialValue: Self.camera(line: line, reached: reached, destination: destination))
@@ -81,8 +87,8 @@ struct StopsMap: View {
             Map(position: $position) {
                 roads
                 stops
-                if let bus {
-                    Annotation("", coordinate: bus) {
+                if let busCoordinate {
+                    Annotation("", coordinate: busCoordinate) {
                         RouteBadgeMini(routeID: routeID, style: style)
                             .allowsHitTesting(false)
                     }
@@ -98,11 +104,27 @@ struct StopsMap: View {
             }
             .onTapGesture { point in pick(near: point, proxy: proxy) }
         }
+        .task(id: line) {
+            await shapes.loadIfNeeded()
+            if shapes.isLoaded { drawLegs() }
+        }
+        .onChange(of: shapes.isLoaded) { _, _ in drawLegs() }
         .onChange(of: reached) { _, _ in
             // Keep the rest of the ride in view, unless you've moved the map yourself
             guard !position.positionedByUser else { return }
             withMotion { position = Self.camera(line: line, reached: reached, destination: destination) }
         }
+    }
+
+    private func drawLegs() {
+        legs = shapes.legs(routeID: routeID, direction: direction, line: line)
+    }
+
+    /// On the road once it's known, at the last stop until then
+    private var busCoordinate: CLLocationCoordinate2D? {
+        guard let bus, line.indices.contains(bus.leg) else { return nil }
+        guard legs.indices.contains(bus.leg) else { return line[bus.leg].coordinate }
+        return RouteShapes.point(along: legs[bus.leg], at: bus.share)
     }
 
     /// Close enough in for every stop's name to have room
@@ -120,16 +142,16 @@ struct StopsMap: View {
     @MapContentBuilder
     private var roads: some MapContent {
         let end = destination ?? line.count - 1
-        if end < line.count - 1 {
-            MapPolyline(coordinates: line[end...].map(\.coordinate))
+        if end < legs.count {
+            MapPolyline(coordinates: legs[end...].flatMap { $0 })
                 .stroke(Color(white: 0.45), style: Self.stroke)
         }
-        if reached > 0 {
-            MapPolyline(coordinates: line[...reached].map(\.coordinate))
+        if reached > 0, reached <= legs.count {
+            MapPolyline(coordinates: legs[..<reached].flatMap { $0 })
                 .stroke(Color(white: 0.3), style: Self.stroke)
         }
-        if reached < end {
-            MapPolyline(coordinates: line[reached...end].map(\.coordinate))
+        if reached < end, end <= legs.count {
+            MapPolyline(coordinates: legs[reached..<end].flatMap { $0 })
                 .stroke(style.color, style: Self.stroke)
         }
     }
@@ -169,7 +191,7 @@ struct StopsMap: View {
     /// The map picks its own order for marks that overlap, and can put a stop's dot over
     /// the bus's badge or your stop, so a dot that close isn't drawn. It can still be tapped, and it's in the list.
     private func covers(_ stop: BusStop) -> Bool {
-        [bus, destination.map { line[$0].coordinate }].compactMap { $0 }.contains { mark in
+        [busCoordinate, destination.map { line[$0].coordinate }].compactMap { $0 }.contains { mark in
             let metres = stop.location.distance(from: CLLocation(latitude: mark.latitude, longitude: mark.longitude))
             return metres < 1 || metres * scale < Self.coverReach
         }
@@ -210,16 +232,21 @@ struct StopsMap: View {
     }
 }
 
+/// Where the bus is: past a stop, some share of the way to the next
+struct BusPlace: Equatable {
+    /// The stop behind it, as an index into the line
+    let leg: Int
+    /// From 0 at that stop to 1 at the next
+    var share: Double = 0
+}
+
 extension RideTracker.Ride {
     /// Where the bus is on the line between stops, from how far along it is
-    var busCoordinate: CLLocationCoordinate2D {
+    var busPlace: BusPlace {
         guard along.count == line.count,
               let next = along.indices.first(where: { along[$0] > position }), next > 0 else {
-            return line[min(reached, line.count - 1)].coordinate
+            return BusPlace(leg: reached)
         }
-        let a = line[next - 1], b = line[next]
-        let t = (position - along[next - 1]) / (along[next] - along[next - 1])
-        return CLLocationCoordinate2D(latitude: a.latitude + t * (b.latitude - a.latitude),
-                                      longitude: a.longitude + t * (b.longitude - a.longitude))
+        return BusPlace(leg: next - 1, share: (position - along[next - 1]) / (along[next] - along[next - 1]))
     }
 }

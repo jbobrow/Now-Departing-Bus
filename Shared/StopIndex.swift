@@ -72,7 +72,7 @@ final class StopIndex: ObservableObject {
 
     // MARK: - Loading
 
-    private static let files = ["stops.json", "routes.json", "version.json"]
+    private static let files = ["stops.json", "routes.json", "shapes.json", "version.json"]
 
     private func cachedURL(_ name: String) -> URL {
         BusConfiguration.cacheDirectory.appendingPathComponent(name)
@@ -195,6 +195,14 @@ final class StopIndex: ObservableObject {
 
             // Only keep files that parse, so a bad publish can't break the app
             let parsed = try Self.parse(stopsData: stopsData, routesData: routesData)
+            #if os(iOS)
+            // The streets between stops, for the iPhone's stops map. The app copes with
+            // older ones or none, so they never hold up the rest.
+            if let (shapesData, shapesResponse) = try? await session.data(from: base.appendingPathComponent("shapes.json")),
+               (shapesResponse as? HTTPURLResponse)?.statusCode == 200 {
+                try? shapesData.write(to: cachedURL("shapes.json"), options: .atomic)
+            }
+            #endif
             try stopsData.write(to: cachedURL("stops.json"), options: .atomic)
             try routesData.write(to: cachedURL("routes.json"), options: .atomic)
             try versionData.write(to: cachedURL("version.json"), options: .atomic)

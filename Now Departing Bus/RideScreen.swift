@@ -109,7 +109,7 @@ struct RideScreen: View {
     @ViewBuilder
     private func stopMap(_ ride: RideTracker.Ride, style: RouteStyle, arrived: Bool, showsHeader: Bool) -> some View {
         let map = StopsMap(line: ride.line, reached: ride.reached, destination: ride.destinationIndex,
-                           bus: arrived ? nil : ride.busCoordinate, routeID: ride.routeID, style: style,
+                           bus: arrived ? nil : ride.busPlace, routeID: ride.routeID, direction: ride.direction, style: style,
                            onPick: arrived ? nil : { stop in
                                if stop.code != ride.destination.code { changing = stop }
                            })

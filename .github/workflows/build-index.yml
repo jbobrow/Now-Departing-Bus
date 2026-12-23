@@ -1,6 +1,6 @@
 name: Build stop and route index
 
-# Weekly, rebuilds data/stops.json and data/routes.json from the MTA's bus GTFS
+# Weekly, rebuilds stops.json, routes.json and shapes.json from the MTA's bus GTFS
 # and publishes data/ to GitHub Pages, where installed apps fetch it, along with
 # the teaser website in website/. Same shape
 # as the subway app's refresh-schedule.yml. Run it by hand after a network change.
