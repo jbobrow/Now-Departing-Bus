@@ -167,7 +167,7 @@ struct StopsMap: View {
     }
 
     /// The map picks its own order for marks that overlap, and can put a stop's dot over
-    /// the bus's badge or your stop, so a dot that close isn't drawn. VoiceOver still finds it.
+    /// the bus's badge or your stop, so a dot that close isn't drawn. It can still be tapped, and it's in the list.
     private func covers(_ stop: BusStop) -> Bool {
         [bus, destination.map { line[$0].coordinate }].compactMap { $0 }.contains { mark in
             let metres = stop.location.distance(from: CLLocation(latitude: mark.latitude, longitude: mark.longitude))
