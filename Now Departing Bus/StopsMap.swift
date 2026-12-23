@@ -142,8 +142,10 @@ struct StopsMap: View {
     @MapContentBuilder
     private var roads: some MapContent {
         let end = destination ?? line.count - 1
-        if end < legs.count {
-            MapPolyline(coordinates: legs[end...].flatMap { $0 })
+        // The whole line, under the rest: added only once you've picked a stop, the map
+        // could miss that the coloured part got shorter
+        if !legs.isEmpty {
+            MapPolyline(coordinates: legs.flatMap { $0 })
                 .stroke(Color(white: 0.45), style: Self.stroke)
         }
         if reached > 0, reached <= legs.count {
