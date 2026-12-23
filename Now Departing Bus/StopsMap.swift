@@ -61,8 +61,8 @@ struct StopsMap: View {
     private static let tapReach: CGFloat = 44
     /// Stops are about 250 metres apart, so from this scale on their names have room
     private static let namesScale: CGFloat = 0.3
-    /// How close to the bus a dot would show through its badge, in points
-    private static let badgeReach: CGFloat = 13
+    /// How close to the bus's badge or your stop a dot would cover it, in points
+    private static let coverReach: CGFloat = 13
 
     init(line: [BusStop], reached: Int = 0, destination: Int?, bus: CLLocationCoordinate2D?,
          routeID: String, style: RouteStyle, onPick: ((BusStop) -> Void)?) {
@@ -156,7 +156,7 @@ struct StopsMap: View {
             .fill(isDestination ? Color.white : Color.black)
             .overlay(Circle().strokeBorder(color, lineWidth: isDestination ? 5 : 2.5))
             .frame(width: size, height: size)
-            .opacity(isUnderBus(stop) && !isDestination ? 0 : 1)
+            .opacity(isDestination || !covers(stop) ? 1 : 0)
             // The map takes the taps and finds the nearest stop: the dots are too small to hit
             .allowsHitTesting(false)
             .accessibilityElement()
@@ -167,11 +167,12 @@ struct StopsMap: View {
     }
 
     /// The map picks its own order for marks that overlap, and can put a stop's dot over
-    /// the bus's badge, so a dot under the badge isn't drawn. VoiceOver still finds the stop.
-    private func isUnderBus(_ stop: BusStop) -> Bool {
-        guard let bus else { return false }
-        let metres = stop.location.distance(from: CLLocation(latitude: bus.latitude, longitude: bus.longitude))
-        return metres < 1 || metres * scale < Self.badgeReach
+    /// the bus's badge or your stop, so a dot that close isn't drawn. VoiceOver still finds it.
+    private func covers(_ stop: BusStop) -> Bool {
+        [bus, destination.map { line[$0].coordinate }].compactMap { $0 }.contains { mark in
+            let metres = stop.location.distance(from: CLLocation(latitude: mark.latitude, longitude: mark.longitude))
+            return metres < 1 || metres * scale < Self.coverReach
+        }
     }
 
     /// The cross street when the stop is on the same street as where you got on
