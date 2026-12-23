@@ -73,6 +73,8 @@ struct DestinationPicker: View {
                 .buttonStyle(ProminentButtonStyle())
                 .disabled(selection == nil)
                 .opacity(selection == nil ? 0.4 : 1)
+                // Solid behind the dimmed button, so the map's labels don't run through its words
+                .background(Color.black, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
             }
