@@ -126,6 +126,14 @@ struct StopsMap: View {
         return RouteShapes.point(along: legs[bus.leg], at: bus.share)
     }
 
+    /// Where a stop is marked: on the road, where the bus pulls up, rather than at the
+    /// pole on the sidewalk. At the pole until the road is known.
+    private func mark(_ i: Int) -> CLLocationCoordinate2D {
+        if legs.indices.contains(i), let start = legs[i].first { return start }
+        if legs.indices.contains(i - 1), let end = legs[i - 1].last { return end }
+        return line[i].coordinate
+    }
+
     /// Close enough in for every stop's name to have room
     private var showsNames: Bool { scale >= Self.namesScale }
 
@@ -162,7 +170,7 @@ struct StopsMap: View {
     @MapContentBuilder
     private var stops: some MapContent {
         ForEach(Array(line.enumerated()), id: \.offset) { i, stop in
-            Annotation(label(stop), coordinate: stop.coordinate, anchor: .center) {
+            Annotation(label(stop), coordinate: mark(i), anchor: .center) {
                 dot(i, stop: stop)
             }
             .annotationTitles(i == destination || (showsNames && i > reached) ? .visible : .hidden)
@@ -179,7 +187,7 @@ struct StopsMap: View {
             .fill(isDestination ? Color.white : Color.black)
             .overlay(Circle().strokeBorder(color, lineWidth: isDestination ? 5 : 2.5))
             .frame(width: size, height: size)
-            .opacity(isDestination || !covers(stop) ? 1 : 0)
+            .opacity(isDestination || !covers(i) ? 1 : 0)
             // The map takes the taps and finds the nearest stop: the dots are too small to hit
             .allowsHitTesting(false)
             .accessibilityElement()
@@ -191,9 +199,11 @@ struct StopsMap: View {
 
     /// The map picks its own order for marks that overlap, and can put a stop's dot over
     /// the bus's badge or your stop, so a dot that close isn't drawn. It can still be tapped, and it's in the list.
-    private func covers(_ stop: BusStop) -> Bool {
-        [busCoordinate, destination.map { line[$0].coordinate }].compactMap { $0 }.contains { mark in
-            let metres = stop.location.distance(from: CLLocation(latitude: mark.latitude, longitude: mark.longitude))
+    private func covers(_ i: Int) -> Bool {
+        let here = mark(i)
+        let place = CLLocation(latitude: here.latitude, longitude: here.longitude)
+        return [busCoordinate, destination.map(mark)].compactMap { $0 }.contains { other in
+            let metres = place.distance(from: CLLocation(latitude: other.latitude, longitude: other.longitude))
             return metres < 1 || metres * scale < Self.coverReach
         }
     }
@@ -207,9 +217,9 @@ struct StopsMap: View {
 
     private func pick(near point: CGPoint, proxy: MapProxy) {
         guard let onPick, reached + 1 < line.count else { return }
-        let nearest = line[(reached + 1)...].compactMap { stop -> (stop: BusStop, distance: CGFloat)? in
-            guard let p = proxy.convert(stop.coordinate, to: .local) else { return nil }
-            return (stop, hypot(p.x - point.x, p.y - point.y))
+        let nearest = ((reached + 1)..<line.count).compactMap { i -> (stop: BusStop, distance: CGFloat)? in
+            guard let p = proxy.convert(mark(i), to: .local) else { return nil }
+            return (line[i], hypot(p.x - point.x, p.y - point.y))
         }
         .min { $0.distance < $1.distance }
         guard let nearest, nearest.distance <= Self.tapReach else { return }
