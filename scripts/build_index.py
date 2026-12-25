@@ -6,6 +6,7 @@ Company) and writes compact JSON that the app downloads from GitHub Pages:
 
   data/stops.json    one row per stop: code, name, lat, lon, heading, routes, opposite stop
   data/routes.json   one entry per route: name, service type, colours, patterns, hours
+  data/shapes.json   the streets each route takes, one encoded polyline between each pair of stops
   data/version.json  feed versions and build time, so apps only download on change
 
 Usage:
@@ -138,6 +139,85 @@ def day_type(row: dict) -> str | None:
     return None
 
 
+# ---------------------------------------------------------------- shapes
+
+def split_at_stops(shape: list[tuple[int, float, float]], at: list[tuple[float, float]]) -> list[list[tuple[float, float]]]:
+    """The road between each stop and the next, or [] when the shape doesn't fit the stops.
+
+    The MTA numbers a shape's points by leg: 10001, 10002... from the first stop, 20001...
+    from the second. MTA Bus Company adds legs at places that aren't stops, so each stop
+    takes the leg start (or the end of the shape) nearest to it, in order.
+    """
+    points = [(lat, lon) for _, lat, lon in shape]
+    starts = [i for i, p in enumerate(shape) if i == 0 or p[0] // 10000 != shape[i - 1][0] // 10000]
+    starts.append(len(points) - 1)
+    n, m = len(at), len(starts)
+    if n < 2 or m < n:
+        return []
+    # best[j]: the least total distance with the stops so far matched, the last one to starts[j]
+    best = [metres(at[0], points[starts[j]]) for j in range(m)]
+    came: list[list[int]] = []
+    for i in range(1, n):
+        row, back = [math.inf] * m, [0] * m
+        low = 0
+        for j in range(1, m):
+            if best[j - 1] < best[low]:
+                low = j - 1
+            row[j] = best[low] + metres(at[i], points[starts[j]])
+            back[j] = low
+        best = row
+        came.append(back)
+    j = min(range(m), key=best.__getitem__)
+    if best[j] == math.inf:
+        return []
+    anchors = [starts[j]]
+    for back in reversed(came):
+        j = back[j]
+        anchors.append(starts[j])
+    anchors.reverse()
+    return [points[a:b + 1] for a, b in zip(anchors, anchors[1:])]
+
+
+def simplify(points: list[tuple[float, float]], tolerance: float = 3) -> list[tuple[float, float]]:
+    """Drop points within `tolerance` metres of the line without them (Douglas-Peucker)."""
+    k = math.cos(math.radians(points[0][0]))
+    flat = [(lon * k * 111_320, lat * 111_320) for lat, lon in points]
+    keep = {0, len(points) - 1}
+    todo = [(0, len(points) - 1)]
+    while todo:
+        a, b = todo.pop()
+        (ax, ay), (bx, by) = flat[a], flat[b]
+        dx, dy = bx - ax, by - ay
+        length2 = dx * dx + dy * dy
+        far, far_d = None, tolerance
+        for i in range(a + 1, b):
+            px, py = flat[i][0] - ax, flat[i][1] - ay
+            t = max(0, min(1, (px * dx + py * dy) / length2)) if length2 else 0
+            d = math.hypot(px - t * dx, py - t * dy)
+            if d > far_d:
+                far, far_d = i, d
+        if far is not None:
+            keep.add(far)
+            todo += [(a, far), (far, b)]
+    return [points[i] for i in sorted(keep)]
+
+
+def encode_polyline(points: list[tuple[float, float]]) -> str:
+    """Google's encoded polyline format, to five decimal places (about a metre)."""
+    out = []
+    last = (0, 0)
+    for lat, lon in points:
+        now = (round(lat * 1e5), round(lon * 1e5))
+        for v in (now[0] - last[0], now[1] - last[1]):
+            v = ~(v << 1) if v < 0 else v << 1
+            while v >= 0x20:
+                out.append(chr((0x20 | (v & 0x1F)) + 63))
+                v >>= 5
+            out.append(chr(v + 63))
+        last = now
+    return "".join(out)
+
+
 # ---------------------------------------------------------------- build
 
 def build(gtfs_dir: Path, out_dir: Path) -> None:
@@ -147,6 +227,7 @@ def build(gtfs_dir: Path, out_dir: Path) -> None:
     # (route, direction, shape) -> [trip count, a representative trip id, headsign counter]
     patterns: dict[tuple, list] = {}
     rep_stops: dict[str, list[str]] = {}
+    shapes: dict[str, list[tuple[int, float, float]]] = defaultdict(list)
     # route -> day type -> [first departure, last departure] in seconds
     hours: dict[str, dict[str, list[int]]] = defaultdict(dict)
 
@@ -192,6 +273,10 @@ def build(gtfs_dir: Path, out_dir: Path) -> None:
 
             days = {row["service_id"]: day_type(row) for row in read_csv(zf, "calendar.txt")}
 
+            for row in read_csv(zf, "shapes.txt"):
+                shapes[row["shape_id"]].append(
+                    (int(row["shape_pt_sequence"]), float(row["shape_pt_lat"]), float(row["shape_pt_lon"])))
+
             trip_info = {}
             for row in read_csv(zf, "trips.txt"):
                 rid = row["route_id"]
@@ -227,23 +312,30 @@ def build(gtfs_dir: Path, out_dir: Path) -> None:
     by_dir: dict[tuple, list] = defaultdict(list)
     for (rid, d, shape), (count, trip, heads) in patterns.items():
         if trip in rep_stops:
-            by_dir[(rid, d)].append((count, rep_stops[trip], heads))
+            by_dir[(rid, d)].append((count, rep_stops[trip], heads, shape))
 
     stop_routes: dict[str, set] = defaultdict(set)
     stop_headings: dict[str, Counter] = defaultdict(Counter)
     stop_dirs: dict[str, set] = defaultdict(set)
+    # route -> direction -> the road from each stop to the next, in the order of the direction's stops
+    roads: dict[str, dict[str, list[str]]] = defaultdict(dict)
     for (rid, d), plist in by_dir.items():
         plist.sort(key=lambda p: -p[0])
         main = plist[0]
         heads = Counter()
-        for _, _, h in plist:
+        for _, _, h, _ in plist:
             heads.update(h)
         routes[rid].setdefault("directions", []).append({
             "id": int(d),
             "headsign": clean_headsign(heads.most_common(1)[0][0]),
             "stops": main[1],
         })
-        for count, seq, _ in plist:
+        if all(code in stops for code in main[1]):
+            legs = split_at_stops(sorted(shapes.get(main[3], [])),
+                                  [(stops[code]["lat"], stops[code]["lon"]) for code in main[1]])
+            if legs:
+                roads[rid][d] = [encode_polyline(simplify(leg)) for leg in legs]
+        for count, seq, _, _ in plist:
             for i, code in enumerate(seq):
                 if code not in stops:
                     continue
@@ -299,6 +391,8 @@ def build(gtfs_dir: Path, out_dir: Path) -> None:
     }
     (out_dir / "stops.json").write_text(json.dumps(stops_doc, separators=(",", ":"), ensure_ascii=False))
     (out_dir / "routes.json").write_text(json.dumps({"routes": served}, separators=(",", ":"), ensure_ascii=False))
+    shapes_doc = {rid: dict(sorted(roads[rid].items())) for rid in sorted(roads)}
+    (out_dir / "shapes.json").write_text(json.dumps({"shapes": shapes_doc}, separators=(",", ":")))
     version = {
         "schema": 1,
         "feeds": versions,

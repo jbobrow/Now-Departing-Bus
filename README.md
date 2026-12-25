@@ -6,6 +6,7 @@ Live NYC bus times at a glance. A sibling to [Now Departing: NYC Subway](https:/
 - **Stops and routes** come from the MTA's bus GTFS (five boroughs plus MTA Bus Company). A weekly GitHub Action runs `scripts/build_index.py` and publishes the result to GitHub Pages, where installed apps fetch it:
   - `https://jbobrow.github.io/Now-Departing-Bus/v1/stops.json`: every stop: code, name, location, heading, routes, and the stop across the street
   - `https://jbobrow.github.io/Now-Departing-Bus/v1/routes.json`: every route: name, service type (local, limited, SBS, express, rush), stop order in each direction, first and last trips
+  - `https://jbobrow.github.io/Now-Departing-Bus/v1/shapes.json`: the streets each route takes, as an encoded polyline from each stop to the next
   - `https://jbobrow.github.io/Now-Departing-Bus/v1/version.json`: feed versions, so apps only download when something changed
 - **Live times** come from MTA Bus Time through a small Cloudflare Worker in `worker/`. It holds the MTA key, asks MTA about a stop at most once every 20 seconds, and serves everyone else from its cache.
 
@@ -14,7 +15,7 @@ Live NYC bus times at a glance. A sibling to [Now Departing: NYC Subway](https:/
 - `worker/`: the live-times Worker (TypeScript)
 - `.github/workflows/`: the weekly index build and Pages deploy, and the Worker's tests and deploy
 - `Now Departing Bus.xcodeproj`, `Now Departing Bus/`: the iPhone app (Nearby and the countdown screen so far)
-- `Shared/`: models, the stop index, the live-times client and favorites, kept free of app-only code so widgets and the Watch can use them. `stops.json`, `routes.json` and `version.json` here are a bundled copy of the index for first launch; the app downloads a newer one when `version.json` changes, checking at most once a day
+- `Shared/`: models, the stop index, the live-times client and favorites, kept free of app-only code so widgets and the Watch can use them. `stops.json`, `routes.json` and `version.json` here (and `shapes.json` with the iPhone app, the only one that draws it) are a bundled copy of the index for first launch; the app downloads a newer one when `version.json` changes, checking at most once a day
 - The Watch app, widgets and Live Activity come next
 
 ## Running things locally

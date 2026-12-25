@@ -23,6 +23,7 @@ struct RideScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The stop tapped to get off at instead
     @State private var changing: BusStop?
+    @AppStorage(StopsLayout.storageKey) private var layout: StopsLayout = .list
     @State private var showsPassed = false
     @State private var showsBeyond = false
 
@@ -59,26 +60,9 @@ struct RideScreen: View {
                     .padding(.top, 4)
                     .padding(.bottom, 12)
             }
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if !pinned {
-                            header(ride, style: style, arrived: arrived)
-                                .padding(.horizontal, 20)
-                                .padding(.top, 4)
-                                .padding(.bottom, 12)
-                        }
-                        stops(ride, style: style, arrived: arrived)
-                            .padding(.top, 12)
-                            .padding(.horizontal, 12)
-                    }
-                    .padding(.bottom, 40)
-                }
-                .topScrollFade(height: 12)
-                .onAppear { proxy.scrollTo("bus", anchor: UnitPoint(x: 0.5, y: 0.15)) }
-                .onChange(of: ride.reached) { _, _ in
-                    withMotion { proxy.scrollTo("bus", anchor: UnitPoint(x: 0.5, y: 0.15)) }
-                }
+            switch layout {
+            case .list: stopList(ride, style: style, arrived: arrived, showsHeader: !pinned)
+            case .map: stopMap(ride, style: style, arrived: arrived, showsHeader: !pinned)
             }
         }
         .animation(Motion.animation(), value: ride.reached)
@@ -98,6 +82,50 @@ struct RideScreen: View {
         }
     }
 
+    private func stopList(_ ride: RideTracker.Ride, style: RouteStyle, arrived: Bool, showsHeader: Bool) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if showsHeader {
+                        header(ride, style: style, arrived: arrived)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 4)
+                            .padding(.bottom, 12)
+                    }
+                    stops(ride, style: style, arrived: arrived)
+                        .padding(.top, 12)
+                        .padding(.horizontal, 12)
+                }
+                .padding(.bottom, 40)
+            }
+            .topScrollFade(height: 12)
+            .onAppear { proxy.scrollTo("bus", anchor: UnitPoint(x: 0.5, y: 0.15)) }
+            .onChange(of: ride.reached) { _, _ in
+                withMotion { proxy.scrollTo("bus", anchor: UnitPoint(x: 0.5, y: 0.15)) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func stopMap(_ ride: RideTracker.Ride, style: RouteStyle, arrived: Bool, showsHeader: Bool) -> some View {
+        let map = StopsMap(line: ride.line, reached: ride.reached, destination: ride.destinationIndex,
+                           bus: arrived ? nil : ride.busPlace, routeID: ride.routeID, direction: ride.direction, style: style,
+                           onPick: arrived ? nil : { stop in
+                               if stop.code != ride.destination.code { changing = stop }
+                           })
+        if showsHeader {
+            ScrollView {
+                header(ride, style: style, arrived: arrived)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .padding(.bottom, 12)
+                map.frame(height: 420)
+            }
+        } else {
+            map.ignoresSafeArea(edges: .bottom)
+        }
+    }
+
     // MARK: Top
 
     private func topBar(arrived: Bool) -> some View {
@@ -113,6 +141,9 @@ struct RideScreen: View {
             .buttonStyle(.plain)
             .accessibilityLabel(arrived ? "Done" : "Hide ride")
             .accessibilityHint(arrived ? "" : "The ride keeps going. Tap the bar at the top to come back.")
+            Spacer()
+            StopsLayoutPicker(layout: $layout)
+                .frame(maxWidth: 140)
             Spacer()
             if arrived {
                 Button("Done") { rides.dismissArrival() }
@@ -159,7 +190,7 @@ struct RideScreen: View {
                     .lineLimit(2)
                     .contentTransition(.opacity)
                 if ride.isToEndOfLine && !arrived {
-                    Text("Tap a stop below to get off there")
+                    Text(layout == .map ? "Tap a stop on the map to get off there" : "Tap a stop below to get off there")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

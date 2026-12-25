@@ -3,7 +3,7 @@
 //  Now Departing Bus
 //
 //  Riding mode: on the bus, counting the stops to yours with the phone's own
-//  location. Your position is matched along the route's stops in order, only
+//  location. Your position is matched along the streets the route takes, only
 //  ever forwards, so GPS wobble near a stop can't make the count go back up.
 //  One stop before yours you get a time-sensitive notification; at yours the
 //  ride ends. While you ride, Bus Time is asked every 30 seconds when your bus
@@ -14,7 +14,7 @@
 //  Location must never outlive the ride. The ride ends, and location with it,
 //  when you tap End (in the app or on the Live Activity), swipe the activity
 //  away, wander off the route for a few minutes, go 12 minutes without
-//  reaching a stop, or after 90 minutes. A relaunch clears any leftovers.
+//  getting any further, or after 3 hours. A relaunch clears any leftovers.
 //
 
 import ActivityKit
@@ -41,8 +41,10 @@ final class RideTracker: NSObject, ObservableObject {
         var reached = 0
         let startedAt = Date()
         var notified = false
-        /// Distance along the line to each stop, and to the bus's last known place, in metres
-        var along: [Double] = []
+        /// The road it follows: straight from stop to stop until the streets are read
+        private(set) var path: RidePath
+        /// Distance along the road to each stop, and to the bus's last known place, in metres
+        var along: [Double] { path.toStop }
         var position: Double = 0
         /// The bus you're on, once Bus Time has matched it
         var vehicle: String?
@@ -60,11 +62,17 @@ final class RideTracker: NSObject, ObservableObject {
             self.destinationIndex = destinationIndex
             self.reached = reached
             self.vehicle = vehicle
-            along = [0]
-            for i in line.indices.dropFirst() {
-                along.append(along[i - 1] + line[i - 1].location.distance(from: line[i].location))
-            }
-            position = along[reached]
+            path = RidePath(line: line)
+            position = path.toStop[reached]
+        }
+
+        /// Follow the streets from here on, from the same place between the same two stops
+        mutating func follow(_ path: RidePath) {
+            guard path.toStop.count == line.count else { return }
+            let place = busPlace
+            self.path = path
+            let from = along[place.leg], to = along[min(place.leg + 1, along.count - 1)]
+            position = from + place.share * (to - from)
         }
 
         /// A ride that ends at the last of `stops`
@@ -112,17 +120,23 @@ final class RideTracker: NSObject, ObservableObject {
     private var timeout: Task<Void, Never>?
     private var watcher: Task<Void, Never>?
     private var etaLoop: Task<Void, Never>?
-    /// Last time a stop was reached, and since when good fixes have been off the route
+    /// Last time the bus had got further along, and how far that was
     private var progressAt = Date()
+    private var progressPosition: Double = 0
+    /// Since when good fixes have been off the route
     private var offRouteSince: Date?
     /// No good fix yet: the first one may match anywhere along the line, so a ride
     /// started a few stops late still finds its place
     private var located = false
 
-    static let maxDuration: TimeInterval = 90 * 60
-    /// No new stop for this long, or off the route for this long, and the ride ends
+    /// The longest trips are scheduled for well over two hours
+    static let maxDuration: TimeInterval = 3 * 60 * 60
+    /// No further along for this long, or off the route for this long, and the ride ends
     static let noProgress: TimeInterval = 12 * 60
     static let offRouteFor: TimeInterval = 3 * 60
+    /// How much further counts as getting somewhere. An express bus can go most of an
+    /// hour between stops, so it can't only be the stops.
+    static let progressDistance: CLLocationDistance = 100
     /// How close counts as at a stop, and how far a fix may sit off the route
     static let atStop: CLLocationDistance = 60
     static let offRoute: CLLocationDistance = 150
@@ -200,8 +214,10 @@ final class RideTracker: NSObject, ObservableObject {
         arrived = nil
         showsRideScreen = true
         progressAt = Date()
+        progressPosition = ride.position
         offRouteSince = nil
         located = false
+        followStreets(of: ride)
 
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
 
@@ -237,6 +253,20 @@ final class RideTracker: NSObject, ObservableObject {
                 await self?.refreshETA()
                 try? await Task.sleep(nanoseconds: UInt64(Self.etaInterval * 1_000_000_000))
             }
+        }
+    }
+
+    /// Swap the straight lines between stops for the streets, as soon as they're read
+    private func followStreets(of started: Ride) {
+        Task { [weak self] in
+            let shapes = RouteShapes.shared
+            await shapes.loadIfNeeded()
+            guard let self, var ride = self.ride, ride.startedAt == started.startedAt else { return }
+            ride.follow(RidePath(legs: shapes.legs(routeID: ride.routeID, direction: ride.direction, line: ride.line)))
+            self.progressPosition = ride.position
+            // Fixes until now were judged against the straight lines
+            self.offRouteSince = nil
+            self.ride = ride
         }
     }
 
@@ -382,33 +412,9 @@ final class RideTracker: NSObject, ObservableObject {
     /// How far along the route a fix is, or nil when it's nowhere near the stops ahead.
     /// The first fix may land anywhere up to your stop; after that, the next few stops.
     private func distanceAlong(_ location: CLLocation, ride: Ride) -> Double? {
-        let stops = ride.line, along = ride.along
-        var best: (offset: Double, along: Double)?
         let end = located ? min(ride.reached + 4, ride.destinationIndex) : ride.destinationIndex
-        guard ride.reached < end else { return nil }
-        for i in ride.reached..<end {
-            let a = stops[i].location, b = stops[i + 1].location
-            // Project onto the segment on a local flat grid: fine over a few hundred metres
-            let (bx, by) = Self.offset(from: a, to: b)
-            let (px, py) = Self.offset(from: a, to: location)
-            let length2 = bx * bx + by * by
-            let t = length2 > 0 ? max(0, min(1, (px * bx + py * by) / length2)) : 0
-            let dx = px - t * bx, dy = py - t * by
-            let offset = (dx * dx + dy * dy).squareRoot()
-            if best == nil || offset < best!.offset {
-                best = (offset, along[i] + t * (along[i + 1] - along[i]))
-            }
-        }
-        guard let best, best.offset <= Self.offRoute else { return nil }
-        return best.along
-    }
-
-    /// East and north metres from one point to another
-    private static func offset(from a: CLLocation, to b: CLLocation) -> (Double, Double) {
-        let metresPerDegree = 111_320.0
-        let x = (b.coordinate.longitude - a.coordinate.longitude) * metresPerDegree * cos(a.coordinate.latitude * .pi / 180)
-        let y = (b.coordinate.latitude - a.coordinate.latitude) * metresPerDegree
-        return (x, y)
+        return ride.path.distance(to: location.coordinate, from: ride.reached, to: end,
+                                  after: ride.position, within: Self.offRoute)
     }
 
     fileprivate func process(_ location: CLLocation) {
@@ -420,6 +426,10 @@ final class RideTracker: NSObject, ObservableObject {
         offRouteSince = nil
         located = true
         ride.position = max(ride.position, position)
+        if ride.position - progressPosition >= Self.progressDistance {
+            progressPosition = ride.position
+            progressAt = Date()
+        }
 
         // The furthest stop within reach of where you are, never going back
         var reached = ride.reached
